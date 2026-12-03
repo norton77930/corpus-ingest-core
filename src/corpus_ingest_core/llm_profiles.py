@@ -26,7 +26,7 @@ def load_llm_profile(profile_id: str, path: str | Path = DEFAULT_LLM_PROFILES_CO
     except yaml.YAMLError as exc:
         raise LLMProviderConfigError(f"LLM profile config invalid: {config_path}") from exc
 
-    profiles = raw_config.get("profiles")
+    profiles = raw_config.get("profiles") if isinstance(raw_config, dict) else None
     if not isinstance(profiles, dict):
         raise LLMProviderConfigError("LLM profile config must contain a profiles mapping.")
 

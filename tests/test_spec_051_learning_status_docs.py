@@ -33,9 +33,9 @@ def test_spec_package_and_requirement_mapping():
 
 def test_registry_tracks_spec051():
     entries = [
-        l
-        for l in (ROOT / "specs/README.md").read_text(encoding="utf-8").splitlines()
-        if l.startswith("- `051-learning-workflow-status`")
+        line
+        for line in (ROOT / "specs/README.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("- `051-learning-workflow-status`")
     ]
     assert len(entries) == 1 and "31" in entries[0]
     assert "Implementation in progress" in entries[0] or "Implemented" in entries[0]

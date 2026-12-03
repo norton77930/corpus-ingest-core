@@ -1,6 +1,5 @@
 """049 fixture-only lecture provenance contracts."""
 
-import copy
 import hashlib
 import importlib
 import json
@@ -326,7 +325,6 @@ def test_unsafe_entries_refused_before_recovery(tmp_data_dirs, monkeypatch, unsa
     if unsafe == "directory":
         (dest / "extra").mkdir()
     else:
-        import stat
         from types import SimpleNamespace
 
         real = core._lstat

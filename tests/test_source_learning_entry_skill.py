@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from tests.test_source_preparation import URL, configured_source, transcript
+from tests.test_source_preparation import URL, transcript
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/source-learning-entry/SKILL.md"

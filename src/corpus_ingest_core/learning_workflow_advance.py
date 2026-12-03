@@ -76,7 +76,9 @@ def _validate(
         or not storage.is_safe_episode_ref(episode_ref)
         or episode_ref.casefold() in {"latest", "next"}
         or type(confirm) is not bool
-        or any(type(value) is not str for value in (expected_action, expected_plan_id, api_cost_ack))
+        or type(expected_action) is not str
+        or type(expected_plan_id) is not str
+        or type(api_cost_ack) is not str
     ):
         raise ValueError(INVALID_REQUEST_MESSAGE)
     try:
@@ -246,7 +248,7 @@ def _cover_action(podcast_id: str, episode_ref: str) -> bool:
         tags = [tag for tag, _ in learning_bundle_recovery.LOCATIONS]
         if type(rows) is not list or len(rows) != len(tags):
             return False
-        for row, tag in zip(rows, tags):
+        for row, tag in zip(rows, tags, strict=True):
             public = tag == "public"
             if (
                 type(row) is not dict
@@ -367,7 +369,7 @@ def _selected_plan(
         or value.not_investment_advice is not True
     ):
         raise ValueError("invalid plan")
-    directory = value.lecture_dir if derivation else value.bundle_dir
+    directory = value.lecture_dir if isinstance(value, WorkflowDerivationResult) else value.bundle_dir
     if type(directory) is not str:
         raise ValueError("invalid plan")
     stem = Path(directory).name
@@ -382,6 +384,7 @@ def _selected_plan(
         "04": str(lecture.notes_path),
         "07": str(lecture.guide_path),
     }
+    reports: storage.StudyGuideRunAssetPaths | storage.WorkflowDerivationRunAssetPaths
     if derivation:
         pair = storage.workflow_derivation_paths_from_stem(podcast_id, stem)
         outputs = {"05": str(pair.prompt_examples_path), "06": str(pair.apply_path)}
@@ -401,8 +404,14 @@ def _selected_plan(
         if (
             value.report_json_path is not None
             or value.report_markdown_path is not None
-            or (derivation and (value.prompt_examples_path is not None or value.apply_path is not None))
-            or (not derivation and (type(value.output_paths) is not dict or value.output_paths))
+            or (
+                isinstance(value, WorkflowDerivationResult)
+                and (value.prompt_examples_path is not None or value.apply_path is not None)
+            )
+            or (
+                isinstance(value, StudyGuideBundleResult)
+                and (type(value.output_paths) is not dict or value.output_paths)
+            )
         ):
             raise ValueError("invalid plan")
     info = dict(
@@ -515,14 +524,16 @@ def advance_learning_workflow(
             raise ValueError("changed result plan")
         if action == "generate_derivation":
             if (
-                type(actual.prompt_examples_path) is not str
+                not isinstance(actual, WorkflowDerivationResult)
+                or type(actual.prompt_examples_path) is not str
                 or type(actual.apply_path) is not str
                 or actual.prompt_examples_path != outputs["05"]
                 or actual.apply_path != outputs["06"]
             ):
                 raise ValueError("invalid outputs")
         elif (
-            type(actual.output_paths) is not dict
+            not isinstance(actual, StudyGuideBundleResult)
+            or type(actual.output_paths) is not dict
             or any(type(k) is not str or type(v) is not str for k, v in actual.output_paths.items())
             or actual.output_paths != outputs
         ):

@@ -35,7 +35,7 @@ def load_local_env(path: str | Path = DEFAULT_LOCAL_ENV_PATH, *, override: bool 
 
     loaded_names: list[str] = []
     skipped_names: list[str] = []
-    for line_number, raw_line in enumerate(env_path.read_text(encoding="utf-8").splitlines(), start=1):
+    for line_number, raw_line in enumerate(env_path.read_text(encoding="utf-8-sig").splitlines(), start=1):
         parsed = _parse_env_line(raw_line, line_number=line_number, path=env_path)
         if parsed is None:
             continue

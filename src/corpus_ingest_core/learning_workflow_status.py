@@ -124,7 +124,8 @@ def _next(value: Any, podcast_id: str, episode_ref: str) -> dict[str, Any]:
         if valid:
             llm = value.next_action != "complete_cover"
             valid = (
-                mode == actions[value.next_action]
+                isinstance(value.next_action, str)
+                and mode == actions[value.next_action]
                 and value.blocked_stage is None
                 and value.requires_llm is llm
                 and value.requires_api_cost_ack is llm
@@ -139,6 +140,7 @@ def _next(value: Any, podcast_id: str, episode_ref: str) -> dict[str, Any]:
         valid = type(value.blocked_stage) is str and value.blocked_stage in stage_modes
         valid = (
             valid
+            and isinstance(value.blocked_stage, str)
             and mode[:2] == stage_modes[value.blocked_stage]
             and type(value.reason_code) is str
             and value.reason_code in reasons[value.blocked_stage]

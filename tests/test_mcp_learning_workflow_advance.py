@@ -13,7 +13,8 @@ from tests.test_study_guide_bundle import EPISODE, PODCAST, _ready_episode
 
 
 def wrapper():
-    from corpus_ingest_core import mcp_server  # Initialize the canonical registration order.
+    # Side-effect import: initialize the canonical registration order.
+    from corpus_ingest_core import mcp_server  # noqa: F401
 
     return importlib.import_module("corpus_ingest_core.mcp_tools_learning_advance")
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from . import config, storage
 from . import preparation_transcription as transcription
 from . import source_preparation as core
 from . import source_preparation_jobs as jobs
+from . import storage
 from .artifact_preservation import preparation_artifact_preservation
 
 
@@ -23,7 +23,7 @@ def run_worker(job_id: str) -> int:
     stop = threading.Event()
     failed_heartbeat = threading.Event()
     started_effects = False
-    events = []
+    events: list[str] = []
 
     def heartbeat():
         while not stop.wait(jobs.HEARTBEAT_SECONDS):
@@ -85,7 +85,7 @@ def run_worker(job_id: str) -> int:
         if events != job["plan"]["stages"] or failed_heartbeat.is_set():
             raise jobs.PreparationError("execution_failed")
         paths = storage.transcript_asset_paths(job["podcast_id"], job["episode_ref"], job["plan"]["title"])
-        payloads = []
+        payloads: list[dict] = []
         if not core.validate_transcript_ready(
             job["podcast_id"], job["episode_ref"], paths, expected_title=job["plan"]["title"], payload_sink=payloads
         ):

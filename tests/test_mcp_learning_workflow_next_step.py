@@ -19,7 +19,8 @@ from tests.test_learning_workflow_next_step import (
 
 
 def tool_module():
-    from corpus_ingest_core import mcp_server  # Load tools through the ordered facade.
+    # Side-effect import: load tools through the ordered facade.
+    from corpus_ingest_core import mcp_server  # noqa: F401
 
     return importlib.import_module("corpus_ingest_core.mcp_tools_learning_workflow")
 

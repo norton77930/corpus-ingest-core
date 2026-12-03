@@ -10,47 +10,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from corpus_ingest_core import storage
-
 
 def core():
     assert importlib.util.find_spec("corpus_ingest_core.source_content_query") is not None, (
         "offline source reader is missing"
     )
     return importlib.import_module("corpus_ingest_core.source_content_query")
-
-
-@pytest.fixture
-def prepared(tmp_path, monkeypatch):
-    root = tmp_path / "transcripts"
-    root.mkdir()
-    monkeypatch.setattr(storage, "TRANSCRIPTS_DIR", root)
-
-    def write(podcast="show", episode="EP1", title="Evidence", segments=None, **updates):
-        paths = storage.transcript_asset_paths(podcast, episode, title)
-        paths.json_path.parent.mkdir(exist_ok=True)
-        payload = dict(
-            podcast_id=podcast,
-            episode_ref=episode,
-            title=title,
-            language="en",
-            completed=True,
-            segments=segments
-            if segments is not None
-            else [
-                dict(id=17, start=0, end=12, text="Verification first."),
-                dict(id=17, start=10, end=15, text="CLI tools are deterministic."),
-                dict(id={"hostile": "id"}, start=20, end=30, text="Skills preserve lessons."),
-            ],
-        )
-        payload["segment_count"] = len(payload["segments"])
-        payload.update(updates)
-        paths.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        paths.text_path.write_text("Source text", encoding="utf-8")
-        paths.srt_path.write_text("1\n00:00:00,000 --> 00:00:12,000\nVerification first.", encoding="utf-8")
-        return paths, payload
-
-    return root, write
 
 
 def inspect(podcast="show", episode="EP1"):

@@ -339,7 +339,16 @@ def _load_mentions(
     if not isinstance(raw_mentions, list):
         problems.append("mentions JSON 的 mentions 必須是 list。")
         return [], []
+    try:
+        return _normalize_mentions(raw_mentions)
+    except (ValueError, TypeError) as exc:
+        problems.append(f"mentions JSON 無法索引：{exc}")
+        return [], []
 
+
+def _normalize_mentions(
+    raw_mentions: list[Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     mentions: list[dict[str, Any]] = []
     evidence_rows: list[dict[str, Any]] = []
     for mention in raw_mentions:

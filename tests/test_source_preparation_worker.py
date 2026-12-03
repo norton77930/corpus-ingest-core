@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.test_source_preparation import URL, YT_URL, configured_source, transcript
+from tests.test_source_preparation import URL, YT_URL, transcript
 
 
 def worker():
@@ -62,7 +62,6 @@ def fake_media(monkeypatch, module, *, fail_report=False):
 
 @pytest.mark.parametrize("url,module_name", [(URL, "x_video_ingest"), (YT_URL, "youtube_video_ingest")])
 def test_one_owned_worker_validates_transcript_and_stops(configured_source, monkeypatch, url, module_name):
-    import corpus_ingest_core
     from corpus_ingest_core import source_preparation_jobs as jobs
 
     module = __import__("corpus_ingest_core." + module_name, fromlist=[module_name])

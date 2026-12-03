@@ -4,9 +4,7 @@ import json
 import re
 from pathlib import Path
 
-import pytest
-
-from tests.test_source_content_query import core, inspect, prepared, read
+from tests.test_source_content_query import core, inspect, read
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/source-content-qa/SKILL.md"

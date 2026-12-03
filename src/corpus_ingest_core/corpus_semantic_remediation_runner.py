@@ -522,21 +522,6 @@ def _write_run_report(result: CorpusSemanticRemediationRunResult) -> None:
         ) from exc
 
 
-def _write_atomic_text(path: Path, text: str) -> None:
-    part_path = path.with_name(f"{path.name}.part")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        part_path.unlink(missing_ok=True)
-        part_path.write_text(text, encoding="utf-8")
-        part_path.replace(path)
-    except OSError:
-        try:
-            part_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
-
-
 def _render_markdown(payload: dict[str, Any]) -> str:
     filters = payload["filters"]
     lines = [

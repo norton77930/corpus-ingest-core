@@ -104,6 +104,18 @@ def test_load_llm_profile_rejects_malformed_yaml(tmp_path):
         load_llm_profile("gb10", config_path)
 
 
+@pytest.mark.parametrize("content", ["- gb10\n- pro4500", "just-a-scalar"])
+def test_load_llm_profile_rejects_non_mapping_top_level(tmp_path, content):
+    from corpus_ingest_core.errors import LLMProviderConfigError
+    from corpus_ingest_core.llm_profiles import load_llm_profile
+
+    config_path = tmp_path / "llm_profiles.yaml"
+    config_path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(LLMProviderConfigError, match="profiles mapping"):
+        load_llm_profile("gb10", config_path)
+
+
 @pytest.mark.parametrize("field_name", ["api_key", "token", "secret"])
 def test_load_llm_profile_rejects_secret_like_fields(tmp_path, field_name):
     from corpus_ingest_core.errors import LLMProviderConfigError

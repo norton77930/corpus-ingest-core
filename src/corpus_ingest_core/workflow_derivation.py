@@ -270,7 +270,7 @@ def inspect_workflow_derivation_lineage(podcast_id: str, episode_ref: str) -> di
     except (WorkflowDerivationError, UnicodeError):
         return result("blocked", "inputs_unavailable")
     output_digests = {}
-    for role, path in zip(lineage.OUTPUT_ROLES, (paths.prompt_examples_path, paths.apply_path)):
+    for role, path in zip(lineage.OUTPUT_ROLES, (paths.prompt_examples_path, paths.apply_path), strict=True):
         raw = secure_read_bytes(storage.STUDY_GUIDES_DIR, path, max_bytes=lineage.MAX_OUTPUT_BYTES)
         if raw is None:
             return result("blocked", "outputs_unavailable")
@@ -665,7 +665,7 @@ def _atomic_write_pair(paths: storage.WorkflowDerivationPaths, bodies: dict[str,
         for name, content in mapping.items():
             (part / name).write_text(content, encoding="utf-8")
         outputs = {}
-        for role, name in zip(lineage.OUTPUT_ROLES, (PROMPT_EXAMPLES_FILENAME, APPLY_FILENAME)):
+        for role, name in zip(lineage.OUTPUT_ROLES, (PROMPT_EXAMPLES_FILENAME, APPLY_FILENAME), strict=True):
             raw = secure_read_bytes(storage.STUDY_GUIDES_DIR, part / name, max_bytes=lineage.MAX_OUTPUT_BYTES)
             if raw is None:
                 raise WorkflowDerivationStateError("publish_failed")

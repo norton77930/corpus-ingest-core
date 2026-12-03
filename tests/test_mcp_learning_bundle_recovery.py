@@ -9,7 +9,8 @@ from tests.test_learning_bundle_recovery import EPISODE, PODCAST, _ready_episode
 
 
 def wrapper():
-    from corpus_ingest_core import mcp_server  # Preserve append-only import order.
+    # Side-effect import: preserve append-only import order.
+    from corpus_ingest_core import mcp_server  # noqa: F401
 
     return importlib.import_module("corpus_ingest_core.mcp_tools_learning_recovery")
 

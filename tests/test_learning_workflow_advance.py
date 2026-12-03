@@ -31,11 +31,14 @@ def overview(action="generate_lecture", attention=None):
         "generate_derivation": "derivation_generation_needed",
         None: "previews_reusable",
     }[action]
-    lineage = lambda present, absent: {
-        "status": "current" if present else "not_generated",
-        "reason": "matches_record" if present else absent,
-        "changed_roles": [],
-    }
+
+    def lineage(present, absent):
+        return {
+            "status": "current" if present else "not_generated",
+            "reason": "matches_record" if present else absent,
+            "changed_roles": [],
+        }
+
     return dict(
         podcast_id=PODCAST,
         episode_ref=EPISODE,

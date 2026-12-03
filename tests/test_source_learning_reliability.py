@@ -8,8 +8,6 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from tests.test_source_content_query import prepared
-
 ROOT = Path(__file__).resolve().parents[1]
 QA = ROOT / ".agents/skills/source-content-qa"
 ENTRY = ROOT / ".agents/skills/source-learning-entry"
@@ -65,8 +63,8 @@ def test_diagnosis_never_echoes_arbitrary_or_incompatible_categories(prepared, m
     assert "diagnosis" in inspect.signature(core.SourceContentError).parameters
     for reason, diagnosis in [("invalid_request", "PRIVATE-DIAGNOSIS"), ("source_missing", "inspect_arguments")]:
 
-        def fail(*args, **kwargs):
-            raise core.SourceContentError(reason, diagnosis=diagnosis)
+        def fail(*args, _reason=reason, _diagnosis=diagnosis, **kwargs):
+            raise core.SourceContentError(_reason, diagnosis=_diagnosis)
 
         monkeypatch.setattr(core, "query_source_content", fail)
         reply = tool()("show", "EP1")

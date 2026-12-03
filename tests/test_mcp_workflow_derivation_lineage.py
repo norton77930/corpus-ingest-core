@@ -3,11 +3,10 @@
 import importlib
 import inspect
 import json
-from pathlib import Path
 
 import pytest
 
-from corpus_ingest_core import mcp_server
+from corpus_ingest_core import mcp_server  # noqa: F401 - side-effect import: registers tools in canonical order
 from corpus_ingest_core import workflow_derivation as core
 from tests.test_workflow_derivation_lineage import EPISODE, PODCAST, generate, ready
 

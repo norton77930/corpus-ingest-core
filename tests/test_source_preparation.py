@@ -11,29 +11,6 @@ URL = "https://x.com/demo/status/123456789"
 YT_URL = "https://youtu.be/abc_def-hij"
 
 
-@pytest.fixture
-def configured_source(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import config, x_video_ingest, youtube_video_ingest
-
-    registry = tmp_data_dirs / "profiles.yaml"
-    registry.write_text(
-        "podcasts:\n  x-demo:\n    display_name: Demo\n    source_type: x-video\n    language: en\n  yt-demo:\n    display_name: Demo\n    source_type: yt-video\n    language: en\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", registry)
-    info = {"title": "Demo", "uploader_id": "@demo", "upload_date": "20261001", "duration": 1}
-    monkeypatch.setattr(x_video_ingest, "_resolve_metadata", lambda _: dict(info))
-    monkeypatch.setattr(youtube_video_ingest, "_resolve_metadata", lambda _: dict(info))
-    for module in (x_video_ingest, youtube_video_ingest):
-        monkeypatch.setattr(
-            module,
-            "load_podcast_profile",
-            lambda podcast_id: config.load_podcast_profile(podcast_id, config.DEFAULT_CONFIG_PATH),
-        )
-        monkeypatch.setattr(module, "_acquire_audio", lambda *_: pytest.fail("preview must not download"))
-    return tmp_data_dirs
-
-
 def transcript(*, podcast_id="x-demo", episode_ref="123456789", title="Demo", completed=True):
     from corpus_ingest_core import storage
 

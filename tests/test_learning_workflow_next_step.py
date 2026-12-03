@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import importlib
+import json
+from dataclasses import asdict
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from corpus_ingest_core import errors
 
 
 def query_module():
@@ -36,13 +42,6 @@ def test_invalid_identity_precedes_any_child_access(monkeypatch, podcast, episod
     with pytest.raises(ValueError, match="^Invalid explicit episode identity[.]$"):
         query.suggest_learning_workflow_next_step(podcast, episode)
 
-
-import json
-from dataclasses import asdict
-from pathlib import Path
-from types import SimpleNamespace
-
-from corpus_ingest_core import errors
 
 PODCAST = "demo"
 EPISODE = "Ab_C-1"

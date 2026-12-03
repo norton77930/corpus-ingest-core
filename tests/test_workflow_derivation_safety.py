@@ -345,7 +345,9 @@ def test_postcommit_failure_never_rolls_back(tmp_data_dirs, monkeypatch, fault):
         core, "create_provider", no_provider if reuse else lambda *a, **k: _FakeProvider(_valid_payload(), [])
     )
     real_stat, real_remove, real_write = Path.lstat, core.shutil.rmtree, Path.write_text
-    committed = lambda: old.exists() and (dest / "06_apply_to_my_workflow.md").is_file()
+
+    def committed():
+        return old.exists() and (dest / "06_apply_to_my_workflow.md").is_file()
 
     def metadata(path, *args, **kwargs):
         info = real_stat(path, *args, **kwargs)

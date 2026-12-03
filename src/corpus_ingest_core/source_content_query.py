@@ -11,7 +11,7 @@ import json
 import math
 import re
 import struct
-from typing import Any
+from typing import Any, NoReturn
 
 from . import storage
 from .preparation_transcription import actual
@@ -30,7 +30,7 @@ class SourceContentError(ValueError):
         super().__init__(reason)
 
 
-def _fail(reason: str, diagnosis: str | None = None) -> None:
+def _fail(reason: str, diagnosis: str | None = None) -> NoReturn:
     raise SourceContentError(reason, diagnosis)
 
 
@@ -150,8 +150,11 @@ def _load(podcast_id: str, episode_ref: str):
         type(payload["segment_count"]) is not int or payload["segment_count"] != len(segments)
     ):
         _fail("source_invalid")
-    normalized = []
+    normalized: list[dict[str, Any]] = []
     previous = 0.0
+    start: Any
+    end: Any
+    text: Any
     for ordinal, segment in enumerate(segments):
         if not isinstance(segment, dict):
             _fail("source_invalid")
@@ -298,7 +301,8 @@ def query_source_content(
     selected = [s for s in scope if query.casefold() in s["text"].casefold()] if action == "search" else scope
     binding = _binding(metadata, action, query, start_seconds, end_seconds)
     index, offset = _decode(cursor, binding, selected)
-    page, remaining = [], max_chars
+    page: list[dict[str, Any]] = []
+    remaining = max_chars
     while index < len(selected) and len(page) < limit and remaining:
         segment = selected[index]
         text = segment["text"][offset : offset + remaining]

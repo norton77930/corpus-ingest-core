@@ -2,7 +2,6 @@
 
 import importlib
 import json
-import os
 import stat
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from corpus_ingest_core import storage
-from tests.test_study_guide_bundle import EPISODE, PODCAST, TITLE, _generated_bundle, _ready_episode
+from tests.test_study_guide_bundle import EPISODE, PODCAST, TITLE, _ready_episode
 from tests.test_study_guide_lineage import snapshot, tripwire
 
 TAGS = ["public", "lecture_part", "lecture_old", "derivation_part", "derivation_old"]

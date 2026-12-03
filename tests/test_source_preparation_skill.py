@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_source_preparation import URL, configured_source
+from tests.test_source_preparation import URL
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/source-preparation/SKILL.md"

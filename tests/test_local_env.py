@@ -53,6 +53,20 @@ BASE_URL=https://api.example.com/v1
     assert os.environ["MODEL"] == "GB10"
 
 
+def test_load_local_env_ignores_utf8_bom_on_first_line(monkeypatch, tmp_path):
+    from corpus_ingest_core.local_env import load_local_env
+
+    env_path = tmp_path / ".env"
+    env_path.write_bytes(b"\xef\xbb\xbfAPI_KEY=secret-value\nMODEL=GB10\n")
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.delenv("MODEL", raising=False)
+
+    result = load_local_env(env_path)
+
+    assert result.loaded_env_var_names == ["API_KEY", "MODEL"]
+    assert os.environ["API_KEY"] == "secret-value"
+
+
 def test_load_local_env_missing_file_is_not_failure(tmp_path):
     from corpus_ingest_core.local_env import load_local_env
 

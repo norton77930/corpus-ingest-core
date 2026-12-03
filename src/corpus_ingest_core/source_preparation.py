@@ -195,7 +195,7 @@ def validate_transcript_ready(podcast_id, episode_ref, paths, *, expected_title=
             or payload["segment_count"] != len(segments)
         ):
             return False
-        problems = []
+        problems: list[str] = []
         normalized = _normalize_segments(segments, problems)
         if (
             problems

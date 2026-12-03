@@ -9,7 +9,8 @@ from tests.test_learning_workflow_status import EPISODE, PODCAST, _ready_episode
 
 
 def wrapper():
-    from corpus_ingest_core import mcp_server  # Ordered facade import is intentional.
+    # Side-effect import: ordered facade import is intentional.
+    from corpus_ingest_core import mcp_server  # noqa: F401
 
     return importlib.import_module("corpus_ingest_core.mcp_tools_learning_status")
 

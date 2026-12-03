@@ -47,6 +47,7 @@ class LearningWorkflowNextStep:
 def _validate_identity(podcast_id: object, episode_ref: object) -> None:
     if (
         not isinstance(podcast_id, str)
+        or not isinstance(episode_ref, str)
         or not storage.is_safe_episode_ref(episode_ref)
         or episode_ref.casefold() in {"latest", "next"}
     ):

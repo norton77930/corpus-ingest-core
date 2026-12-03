@@ -62,9 +62,9 @@ Repository = "https://github.com/norton77930/corpus-ingest-core"
 Issues = "https://github.com/norton77930/corpus-ingest-core/issues"
 Changelog = "https://github.com/norton77930/corpus-ingest-core/blob/main/CHANGELOG.md"
 
-# Only the two MCP entry points are installed as commands. The 46 scripts under
+# Only the two MCP entry points are installed as commands. The 48 scripts under
 # scripts/ stay `python scripts/<name>.py`: they are a thin argparse layer over
-# the core, they change with the specs, and promoting them would freeze 46
+# the core, they change with the specs, and promoting them would freeze 48
 # command names as public API. An agent needs exactly one of these to connect.
 #
 # Both MUST point at mcp_server, not mcp_runtime. Tool registration is an import

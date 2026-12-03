@@ -2,6 +2,7 @@ import json
 import sys
 
 import pytest
+import requests
 
 from corpus_ingest_core.models import Episode
 
@@ -128,6 +129,29 @@ def test_download_audio_raises_for_non_2xx(monkeypatch, tmp_path):
         downloader.download_audio("gooaye", "EP672")
 
     assert list((tmp_path / "audio").rglob("*")) == []
+
+
+@pytest.mark.parametrize("error_type", [requests.ConnectionError, OSError])
+def test_download_audio_wraps_mid_stream_failure_and_removes_part(monkeypatch, tmp_path, error_type):
+    from corpus_ingest_core import downloader
+    from corpus_ingest_core.errors import DownloadFailedError
+
+    audio_dir = _use_tmp_audio_dir(monkeypatch, tmp_path)
+    response = FakeResponse(headers={"Content-Type": "audio/mpeg"})
+
+    def broken_iter_content(chunk_size=1024 * 1024):
+        yield b"partial"
+        raise error_type("connection reset")
+
+    response.iter_content = broken_iter_content
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: _episode())
+    monkeypatch.setattr(downloader.requests, "get", lambda *_args, **_kwargs: response)
+
+    with pytest.raises(DownloadFailedError, match="connection reset"):
+        downloader.download_audio("gooaye", "EP672")
+
+    assert list(audio_dir.rglob("*.part")) == []
+    assert response.closed is True
 
 
 def test_audio_filename_removes_windows_illegal_characters(monkeypatch, tmp_path):

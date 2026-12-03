@@ -446,6 +446,37 @@ def test_an_extraction_failure_leaves_no_part_file_behind(monkeypatch, tmp_data_
     assert not list(audio_dir.glob("*.part")), "a stale .part was left in data/audio"
 
 
+def test_work_dir_alt_case_under_data_is_refused(monkeypatch, tmp_data_dirs):
+    import os
+
+    from corpus_ingest_core import storage, x_video_ingest
+    from corpus_ingest_core.errors import XVideoIngestFailedError
+
+    _stub_acquisition(monkeypatch, x_video_ingest)
+    data = Path(os.path.abspath(str(storage.DATA_DIR)))
+    swapped = data.with_name(data.name.swapcase())
+    if swapped.name == data.name:
+        pytest.skip("path name has no case variant")
+    # Only meaningful where the filesystem resolves a case-swapped name to the
+    # same directory; probe that rather than branching on os.name.
+    if not swapped.exists():
+        pytest.skip("filesystem is case-sensitive; there is no alias to refuse")
+    forbidden = swapped / "scratch"
+    with pytest.raises(XVideoIngestFailedError, match="data"):
+        x_video_ingest.run_x_video_ingest(_SAMPLE_URL, confirm=True, work_dir=forbidden)
+
+
+def test_work_dir_under_data_is_refused_before_download(monkeypatch, tmp_data_dirs):
+    from corpus_ingest_core import storage, x_video_ingest
+    from corpus_ingest_core.errors import XVideoIngestFailedError
+
+    _stub_acquisition(monkeypatch, x_video_ingest)
+    forbidden = storage.DATA_DIR / "scratch"
+    forbidden.mkdir(parents=True, exist_ok=True)
+    with pytest.raises(XVideoIngestFailedError, match="data"):
+        x_video_ingest.run_x_video_ingest(_SAMPLE_URL, confirm=True, work_dir=forbidden)
+
+
 def test_dry_run_plan_reflects_that_existing_audio_will_be_reused(monkeypatch, tmp_data_dirs):
     """A plan that promises a write it will not perform is a false plan.
 

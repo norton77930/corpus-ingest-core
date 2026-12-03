@@ -96,3 +96,68 @@ def tmp_data_dirs(monkeypatch, tmp_path: Path) -> Path:
     """Opt-in fixture: isolated data/evals roots under ``tmp_path``."""
     use_tmp_data_dirs(monkeypatch, tmp_path)
     return tmp_path
+
+
+@pytest.fixture
+def configured_source(tmp_data_dirs, monkeypatch):
+    """Isolated data roots plus a profile registry and offline metadata fakes.
+
+    Shared by the source-preparation test modules; preview must never download.
+    """
+    from corpus_ingest_core import config, x_video_ingest, youtube_video_ingest
+
+    registry = tmp_data_dirs / "profiles.yaml"
+    registry.write_text(
+        "podcasts:\n  x-demo:\n    display_name: Demo\n    source_type: x-video\n    language: en\n  yt-demo:\n    display_name: Demo\n    source_type: yt-video\n    language: en\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", registry)
+    info = {"title": "Demo", "uploader_id": "@demo", "upload_date": "20261001", "duration": 1}
+    monkeypatch.setattr(x_video_ingest, "_resolve_metadata", lambda _: dict(info))
+    monkeypatch.setattr(youtube_video_ingest, "_resolve_metadata", lambda _: dict(info))
+    for module in (x_video_ingest, youtube_video_ingest):
+        monkeypatch.setattr(
+            module,
+            "load_podcast_profile",
+            lambda podcast_id: config.load_podcast_profile(podcast_id, config.DEFAULT_CONFIG_PATH),
+        )
+        monkeypatch.setattr(module, "_acquire_audio", lambda *_: pytest.fail("preview must not download"))
+    return tmp_data_dirs
+
+
+@pytest.fixture
+def prepared(tmp_path, monkeypatch):
+    """Writer for synthetic prepared transcript assets under an isolated root."""
+    import json
+
+    from corpus_ingest_core import storage
+
+    root = tmp_path / "transcripts"
+    root.mkdir()
+    monkeypatch.setattr(storage, "TRANSCRIPTS_DIR", root)
+
+    def write(podcast="show", episode="EP1", title="Evidence", segments=None, **updates):
+        paths = storage.transcript_asset_paths(podcast, episode, title)
+        paths.json_path.parent.mkdir(exist_ok=True)
+        payload = dict(
+            podcast_id=podcast,
+            episode_ref=episode,
+            title=title,
+            language="en",
+            completed=True,
+            segments=segments
+            if segments is not None
+            else [
+                dict(id=17, start=0, end=12, text="Verification first."),
+                dict(id=17, start=10, end=15, text="CLI tools are deterministic."),
+                dict(id={"hostile": "id"}, start=20, end=30, text="Skills preserve lessons."),
+            ],
+        )
+        payload["segment_count"] = len(payload["segments"])
+        payload.update(updates)
+        paths.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        paths.text_path.write_text("Source text", encoding="utf-8")
+        paths.srt_path.write_text("1\n00:00:00,000 --> 00:00:12,000\nVerification first.", encoding="utf-8")
+        return paths, payload
+
+    return root, write

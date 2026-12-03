@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import json
 from copy import deepcopy
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -377,7 +376,7 @@ def test_redirect_rejected_before_sdk_can_follow_it():
 
 def test_http_sdk_logging_cannot_expose_remote_body(monkeypatch, caplog):
     import httpx
-    import mcp.client.streamable_http  # SDK subclass must load before client substitution.
+    import mcp.client.streamable_http  # noqa: F401 - SDK subclass must load before client substitution.
 
     from corpus_ingest_core import learning_mcp_acceptance as core
 
@@ -443,7 +442,7 @@ def test_legal_overlap_selection_can_have_ordinal_gap():
 
 def test_http_mock_server_success_has_safe_client_policy(monkeypatch):
     import httpx
-    import mcp.client.streamable_http
+    import mcp.client.streamable_http  # noqa: F401 - SDK subclass must load before client substitution.
 
     from corpus_ingest_core import learning_mcp_acceptance as core
 

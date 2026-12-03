@@ -78,7 +78,7 @@ _JOB_KEYS = {
 
 
 def plan_digest(plan: dict) -> str:
-    keys = (
+    keys: tuple[str, ...] = (
         "source_type",
         "canonical_url",
         "podcast_id",
@@ -99,6 +99,9 @@ def plan_digest(plan: dict) -> str:
 
 class PreparationError(PodcastIngestCoreError):
     """Only a finite public reason; exception details never enter responses."""
+
+    # Annotation only (no class default): set solely after launch for a known job, read via getattr.
+    job_id: str
 
     def __init__(self, reason: str):
         self.reason = reason
@@ -550,7 +553,7 @@ def uncertain_launch(job_id: str):
 
 def inspect(job_id: str) -> dict:
     validate_job_id(job_id)
-    result = dict(
+    result: dict = dict(
         job_id=job_id,
         podcast_id=None,
         episode_ref=None,

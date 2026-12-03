@@ -287,7 +287,7 @@ def inspect_study_guide_lineage(podcast_id: str, episode_ref: str) -> dict[str, 
     except (StudyGuideBundleError, UnicodeError):
         return result("blocked", "inputs_unavailable")
     observed_outputs = {}
-    for role, path in zip(lineage.OUTPUT_ROLES, output_paths):
+    for role, path in zip(lineage.OUTPUT_ROLES, output_paths, strict=True):
         output = secure_read_bytes(storage.STUDY_GUIDES_DIR, path, max_bytes=lineage.MAX_OUTPUT_BYTES)
         if output is None:
             return result("blocked", "outputs_unavailable")
@@ -817,7 +817,9 @@ def _atomic_write_bundle(
         if record is not None:
             completed = dict(record)
             completed["output_sha256"] = {}
-            for role, name in zip(lineage.OUTPUT_ROLES, (SUMMARY_FILENAME, NOTES_FILENAME, GUIDE_FILENAME)):
+            for role, name in zip(
+                lineage.OUTPUT_ROLES, (SUMMARY_FILENAME, NOTES_FILENAME, GUIDE_FILENAME), strict=True
+            ):
                 raw = secure_read_bytes(storage.STUDY_GUIDES_DIR, part / name, max_bytes=lineage.MAX_OUTPUT_BYTES)
                 if raw is None:
                     raise StudyGuideBundleStateError("publish_failed")
@@ -828,13 +830,13 @@ def _atomic_write_bundle(
             moved = True
         part.rename(dest)
         committed = True
-    except StudyGuideBundleStateError:
+    except StudyGuideBundleStateError as exc:
         if moved and not committed:
             if not _rollback_moved_bundle(old, dest):
-                raise StudyGuideBundleStateError("rollback_failed")
+                raise StudyGuideBundleStateError("rollback_failed") from exc
             if created_staging:
                 _remove_staging_if_confirmed_safe(part)
-            raise StudyGuideBundleStateError("publish_failed")
+            raise StudyGuideBundleStateError("publish_failed") from exc
         if created_staging and not committed:
             _remove_staging_if_confirmed_safe(part)
         raise

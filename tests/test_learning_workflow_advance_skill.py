@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK
-from tests.test_learning_workflow_advance import ACTIONS, install, request
+from tests.test_learning_workflow_advance import ACTIONS, install
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/learning-workflow-advance/SKILL.md"

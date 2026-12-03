@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.test_source_preparation import URL, YT_URL, configured_source, core, transcript
+from tests.test_source_preparation import URL, YT_URL, core, transcript
 from tests.test_source_preparation_jobs import plan as legacy_plan
 from tests.test_source_preparation_worker import fake_media, submit, worker
 

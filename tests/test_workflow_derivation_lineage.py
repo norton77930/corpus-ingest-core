@@ -1,6 +1,5 @@
 """048 offline provenance codec, generation and read-observation contracts."""
 
-import copy
 import hashlib
 import importlib
 import json
@@ -179,7 +178,6 @@ def test_confirm_records_consumed_inputs_and_actual_staged_bytes(tmp_data_dirs, 
 def test_provider_time_source_mutation_does_not_rewrite_recorded_inputs(tmp_data_dirs, monkeypatch):
     dest = ready(tmp_data_dirs, monkeypatch)
     original = (dest / "04_learning_notes.md").read_bytes()
-    context_before = core.DEFAULT_CONTEXT_PATH.read_bytes()
 
     class MutatingProvider:
         def complete(self, messages):

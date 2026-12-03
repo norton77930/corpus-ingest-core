@@ -8,8 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_source_content_query import prepared
-
 
 def server():
     from corpus_ingest_core import mcp_server

@@ -92,7 +92,7 @@ def install(monkeypatch, rec=None, nxt=None, study=None, deriv=None):
         (q.study_guide_bundle, "inspect_study_guide_lineage", "study_guide_lineage"),
         (q.workflow_derivation, "inspect_workflow_derivation_lineage", "workflow_derivation_lineage"),
     ]
-    for (module, name, tag), value in zip(endpoints, values):
+    for (module, name, tag), value in zip(endpoints, values, strict=True):
 
         def observe(*args, _tag=tag, _value=value, **kwargs):
             calls.append((_tag, args, kwargs))

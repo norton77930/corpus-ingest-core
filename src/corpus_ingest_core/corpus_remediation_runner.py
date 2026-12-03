@@ -19,6 +19,7 @@ from .models import (
     CorpusRemediationRunFilter,
     CorpusRemediationRunResult,
     CorpusRemediationRunRow,
+    CorpusRemediationRunWarning,
 )
 from .run_report_io import write_part_staged_report_pair
 from .summarizer import summarize_episode
@@ -123,6 +124,7 @@ def run_corpus_remediation(
         force=force,
         allow_partial=allow_partial,
     )
+    warnings = _confirmed_warnings(rows)
     report_paths = storage.corpus_remediation_run_asset_paths(podcast_id)
     result = CorpusRemediationRunResult(
         podcast_id=podcast_id,
@@ -133,9 +135,9 @@ def run_corpus_remediation(
         report_json_path=report_paths.json_path,
         report_markdown_path=report_paths.markdown_path,
         filters=filters,
-        counts=_counts(rows, selected_action_ids),
+        counts=_counts(rows, selected_action_ids, warnings),
         rows=rows,
-        warnings=[],
+        warnings=warnings,
         not_investment_advice=True,
     )
     _write_run_report(result)
@@ -419,11 +421,33 @@ def _asset_output_paths(asset: Any) -> list[str]:
     return paths
 
 
+def _confirmed_warnings(
+    rows: list[CorpusRemediationRunRow],
+) -> list[CorpusRemediationRunWarning]:
+    if not any(row.outcome_status in {"executed", "reused", "failed"} for row in rows):
+        return []
+    return [
+        CorpusRemediationRunWarning(
+            scope="corpus",
+            episode_ref=None,
+            artifact_family=None,
+            message="Persisted corpus index and remediation plan may be stale; refresh them manually.",
+        ),
+        CorpusRemediationRunWarning(
+            scope="cache",
+            episode_ref=None,
+            artifact_family=None,
+            message="SQLite cache may be stale; rebuild cache manually.",
+        ),
+    ]
+
+
 def _counts(
     rows: list[CorpusRemediationRunRow],
     selected_action_ids: set[str],
+    warnings: list[CorpusRemediationRunWarning] | None = None,
 ) -> CorpusRemediationRunCounts:
-    warning_count = sum(len(row.warnings) for row in rows)
+    warning_count = len(warnings or []) + sum(len(row.warnings) for row in rows)
     return CorpusRemediationRunCounts(
         row_count=len(rows),
         selected_count=len(selected_action_ids),

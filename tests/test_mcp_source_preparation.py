@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from tests.test_source_preparation import URL, configured_source
+from tests.test_source_preparation import URL
 from tests.test_source_preparation_worker import process_helpers, wait_for_entered
 
 
@@ -91,7 +91,9 @@ def test_unexpected_and_malformed_errors_remain_safe(configured_source, monkeypa
     from corpus_ingest_core import source_preparation as core
 
     for error in (RuntimeError("private diagnostic"), core.PreparationError([])):
-        monkeypatch.setattr(core, "prepare_learning_source", lambda *a, **k: (_ for _ in ()).throw(error))
+        monkeypatch.setattr(
+            core, "prepare_learning_source", lambda *a, _error=error, **k: (_ for _ in ()).throw(_error)
+        )
         result = facade().prepare_learning_source(URL)
         assert result["ok"] is False and "private diagnostic" not in json.dumps(result)
 

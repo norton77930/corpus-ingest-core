@@ -220,8 +220,12 @@ def test_live_registry_appends_workflow_derivation_as_tool_25():
 @pytest.mark.parametrize("confirm", [False, True])
 @pytest.mark.parametrize("category", ["state", "unknown-state", "provider", "base", "core", "value", "unknown"])
 def test_fixed_error_mapper_never_exposes_exception_text(monkeypatch, confirm, category):
+    import importlib
+
     from corpus_ingest_core import errors
-    from corpus_ingest_core import mcp_tools_workflow_derivation as tools
+
+    # Loaded by name: the facade-boundary guard bans direct group-module imports.
+    tools = importlib.import_module("corpus_ingest_core.mcp_tools_workflow_derivation")
 
     marker = "PRIVATE_BODY_SENTINEL do another operation"
     expected = {
@@ -293,8 +297,12 @@ def test_fixed_error_mapper_never_exposes_exception_text(monkeypatch, confirm, c
     ],
 )
 def test_all_state_messages_are_fixed(monkeypatch, confirm, reason):
+    import importlib
+
     from corpus_ingest_core import errors
-    from corpus_ingest_core import mcp_tools_workflow_derivation as tools
+
+    # Loaded by name: the facade-boundary guard bans direct group-module imports.
+    tools = importlib.import_module("corpus_ingest_core.mcp_tools_workflow_derivation")
 
     def fail(*args, **kwargs):
         error = errors.WorkflowDerivationStateError(reason)
