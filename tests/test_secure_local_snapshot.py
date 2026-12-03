@@ -208,6 +208,7 @@ def test_directory_listing_rejects_names_absent_after_enumeration(
 
     # Stub either platform's iterator without globally changing os.name.
     from contextlib import contextmanager
+
     @contextmanager
     def swapped_names(path: object):
         yield iter([SimpleNamespace(name="HOSTILE-SWAP-RESTORE-SENTINEL.json")])
@@ -253,21 +254,29 @@ def test_lineage_sidecar_source_and_config_reads_only_use_secure_snapshot_bounda
     assert (config.parent, config) in calls
 
 
-
 def test_secure_listing_stops_after_cap_plus_one_without_listdir(tmp_path, monkeypatch):
     """An overflow witness bounds iteration even for arbitrarily large directories."""
     from contextlib import contextmanager
+
     import corpus_ingest_core.secure_local_snapshot as snapshots
-    directory=tmp_path/'root';directory.mkdir();visited=[]
+
+    directory = tmp_path / "root"
+    directory.mkdir()
+    visited = []
+
     @contextmanager
     def scan(path):
         def entries():
             for index in range(10000):
                 visited.append(index)
-                yield SimpleNamespace(name=f'extra-{index}')
+                yield SimpleNamespace(name=f"extra-{index}")
+
         yield entries()
-    def unbounded(*args):raise AssertionError('unbounded listdir')
-    monkeypatch.setattr(snapshots.os,'scandir',scan)
-    monkeypatch.setattr(snapshots.os,'listdir',unbounded)
-    assert snapshots.secure_directory_names(directory,directory,max_entries=256) is None
-    assert len(visited)==257
+
+    def unbounded(*args):
+        raise AssertionError("unbounded listdir")
+
+    monkeypatch.setattr(snapshots.os, "scandir", scan)
+    monkeypatch.setattr(snapshots.os, "listdir", unbounded)
+    assert snapshots.secure_directory_names(directory, directory, max_entries=256) is None
+    assert len(visited) == 257

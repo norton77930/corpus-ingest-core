@@ -249,8 +249,8 @@ def test_package_exports_required_core_functions():
         function = getattr(core, name)
         assert list(inspect.signature(function).parameters) == parameters
 
-    for name in ("run_youtube_video_ingest","run_x_video_ingest"):
-        callback=inspect.signature(getattr(core,name)).parameters["progress_callback"]
+    for name in ("run_youtube_video_ingest", "run_x_video_ingest"):
+        callback = inspect.signature(getattr(core, name)).parameters["progress_callback"]
         assert callback.default is None
         assert callback.kind is inspect.Parameter.KEYWORD_ONLY
 

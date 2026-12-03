@@ -1,8 +1,12 @@
 """Append-only read-query Tool31 for the learning workflow overview."""
+
 from __future__ import annotations
+
 from typing import Any
+
 from . import learning_workflow_status
 from .mcp_runtime import mcp, tool_error, tool_success
+
 
 @mcp.tool()
 def inspect_learning_workflow_status(podcast_id: str, episode_ref: str) -> dict[str, Any]:

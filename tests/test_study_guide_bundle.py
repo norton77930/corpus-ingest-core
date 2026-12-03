@@ -597,17 +597,11 @@ def _generated_bundle(tmp_data_dirs, monkeypatch) -> None:
 
 
 def _non_cover_bytes(bundle: Path) -> dict[str, bytes]:
-    return {
-        path.name: path.read_bytes()
-        for path in bundle.iterdir()
-        if path.is_file() and path.name != COVER_FILENAME
-    }
+    return {path.name: path.read_bytes() for path in bundle.iterdir() if path.is_file() and path.name != COVER_FILENAME}
 
 
 @pytest.mark.parametrize("cover_mode", ["missing", "invalid-utf8"])
-def test_cover_only_preserves_lecture_derivation_and_extra_bytes(
-    tmp_data_dirs, monkeypatch, cover_mode: str
-):
+def test_cover_only_preserves_lecture_derivation_and_extra_bytes(tmp_data_dirs, monkeypatch, cover_mode: str):
     from corpus_ingest_core import storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
@@ -1502,8 +1496,7 @@ def _report_snapshot() -> dict[str, bytes | None]:
 
     reports = storage.study_guide_run_asset_paths(PODCAST, EPISODE)
     return {
-        path.name: path.read_bytes() if path.is_file() else None
-        for path in (reports.json_path, reports.markdown_path)
+        path.name: path.read_bytes() if path.is_file() else None for path in (reports.json_path, reports.markdown_path)
     }
 
 
@@ -1780,9 +1773,7 @@ def _arm_publish_rename_failure(monkeypatch, directory: Path, *, rollback_error:
         return real_rename(self, target)
 
     def lstat(self):
-        if stage["moved"] and not stage["rollback"] and (
-            _same_path(self, directory) or _same_path(self, old)
-        ):
+        if stage["moved"] and not stage["rollback"] and (_same_path(self, directory) or _same_path(self, old)):
             raise PermissionError("boom-phase-status")
         return real_lstat(self)
 

@@ -1,15 +1,26 @@
 """Keep the approved configuration/compatibility scope in the delivery docs."""
-from pathlib import Path
+
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "specs/055-source-preparation-transcription-settings"
 
 
 def test_spec_package_has_design_contracts_and_complete_task_coverage():
-    for name in ("spec.md", "plan.md", "research.md", "data-model.md", "quickstart.md",
-                 "tasks.md", "implementation-log.md", "contracts/mcp.md", "contracts/worker.md",
-                 "checklists/requirements.md", "checklists/safety.md"):
+    for name in (
+        "spec.md",
+        "plan.md",
+        "research.md",
+        "data-model.md",
+        "quickstart.md",
+        "tasks.md",
+        "implementation-log.md",
+        "contracts/mcp.md",
+        "contracts/worker.md",
+        "checklists/requirements.md",
+        "checklists/safety.md",
+    ):
         assert (PACKAGE / name).is_file(), name
     spec = (PACKAGE / "spec.md").read_text(encoding="utf-8")
     tasks = (PACKAGE / "tasks.md").read_text(encoding="utf-8")

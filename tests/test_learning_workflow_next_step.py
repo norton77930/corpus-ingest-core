@@ -9,25 +9,39 @@ def query_module():
     return importlib.import_module("corpus_ingest_core.learning_workflow_next_step")
 
 
-@pytest.mark.parametrize("podcast,episode", [
-    ("", "E1"), ("../bad", "E1"), (None, "E1"), ("p", None),
-    ("p", ""), ("p", "../E1"), ("p", "latest"), ("p", "NeXt"),
-    ("p", "E/1"), ("p", 7), (" p", "E1"),
-])
+@pytest.mark.parametrize(
+    "podcast,episode",
+    [
+        ("", "E1"),
+        ("../bad", "E1"),
+        (None, "E1"),
+        ("p", None),
+        ("p", ""),
+        ("p", "../E1"),
+        ("p", "latest"),
+        ("p", "NeXt"),
+        ("p", "E/1"),
+        ("p", 7),
+        (" p", "E1"),
+    ],
+)
 def test_invalid_identity_precedes_any_child_access(monkeypatch, podcast, episode):
     query = query_module()
+
     def forbidden(*args, **kwargs):
         pytest.fail("invalid identity reached child")
+
     monkeypatch.setattr(query.study_guide_bundle, "run_study_guide_bundle", forbidden)
     monkeypatch.setattr(query.workflow_derivation, "run_workflow_derivation", forbidden)
     with pytest.raises(ValueError, match="^Invalid explicit episode identity[.]$"):
         query.suggest_learning_workflow_next_step(podcast, episode)
 
 
-from dataclasses import asdict
 import json
-from types import SimpleNamespace
+from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
+
 from corpus_ingest_core import errors
 
 PODCAST = "demo"
@@ -36,14 +50,27 @@ BUNDLE = "PRIVATE_ROOT/bundle"
 
 
 def lecture(mode="generation", **changes):
-    paths = [str(Path(BUNDLE) / name) for name in (
-        "00_video_info.md", "03_full_summary.md", "04_learning_notes.md", "07_final_study_guide.md",
-    )]
-    obj = dict(podcast_id=PODCAST, episode_ref=EPISODE, confirm=False, run_mode="dry-run",
-               bundle_dir=BUNDLE, reused=mode == "reuse",
-               planned_writes=paths if mode == "generation" else paths[:1] if mode == "cover" else [],
-               planned_reuses=paths if mode == "reuse" else paths[1:] if mode == "cover" else [],
-               warnings=["PRIVATE_SENTINEL"], source_summary_path="PRIVATE_ROOT/source")
+    paths = [
+        str(Path(BUNDLE) / name)
+        for name in (
+            "00_video_info.md",
+            "03_full_summary.md",
+            "04_learning_notes.md",
+            "07_final_study_guide.md",
+        )
+    ]
+    obj = dict(
+        podcast_id=PODCAST,
+        episode_ref=EPISODE,
+        confirm=False,
+        run_mode="dry-run",
+        bundle_dir=BUNDLE,
+        reused=mode == "reuse",
+        planned_writes=paths if mode == "generation" else paths[:1] if mode == "cover" else [],
+        planned_reuses=paths if mode == "reuse" else paths[1:] if mode == "cover" else [],
+        warnings=["PRIVATE_SENTINEL"],
+        source_summary_path="PRIVATE_ROOT/source",
+    )
     obj.update(changes)
     return SimpleNamespace(**obj)
 
@@ -51,11 +78,13 @@ def lecture(mode="generation", **changes):
 def install_previews(monkeypatch, first, second=None):
     q = query_module()
     calls = []
+
     def first_call(*args, **kwargs):
         calls.append(("lecture", args, kwargs))
         if isinstance(first, Exception):
             raise first
         return first
+
     def second_call(*args, **kwargs):
         calls.append(("derivation", args, kwargs))
         if second is None:
@@ -63,6 +92,7 @@ def install_previews(monkeypatch, first, second=None):
         if isinstance(second, Exception):
             raise second
         return second
+
     monkeypatch.setattr(q.study_guide_bundle, "run_study_guide_bundle", first_call)
     monkeypatch.setattr(q.workflow_derivation, "run_workflow_derivation", second_call)
     return q, calls
@@ -81,9 +111,13 @@ def assert_safe(result):
     return data
 
 
-@pytest.mark.parametrize("mode,action,llm", [
-    ("generation", "generate_lecture", True), ("cover", "complete_cover", False),
-])
+@pytest.mark.parametrize(
+    "mode,action,llm",
+    [
+        ("generation", "generate_lecture", True),
+        ("cover", "complete_cover", False),
+    ],
+)
 def test_lecture_action_short_circuits_and_preserves_identity(monkeypatch, mode, action, llm):
     q, calls = install_previews(monkeypatch, lecture(mode))
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
@@ -97,13 +131,24 @@ def test_lecture_action_short_circuits_and_preserves_identity(monkeypatch, mode,
     assert calls == [("lecture", (PODCAST, EPISODE), {"confirm": False, "force": False})]
 
 
-@pytest.mark.parametrize("changes", [
-    {"confirm": True}, {"confirm": 0}, {"run_mode": "preview"}, {"podcast_id": "other"},
-    {"episode_ref": "other"}, {"reused": 1}, {"planned_writes": []},
-    {"planned_writes": "PRIVATE"}, {"planned_writes": ["a", "a", "a", "a"]},
-    {"planned_writes": [None, "a", "b", "c"]}, {"planned_reuses": ["extra"]},
-    {"reused": True}, {"bundle_dir": None},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"confirm": True},
+        {"confirm": 0},
+        {"run_mode": "preview"},
+        {"podcast_id": "other"},
+        {"episode_ref": "other"},
+        {"reused": 1},
+        {"planned_writes": []},
+        {"planned_writes": "PRIVATE"},
+        {"planned_writes": ["a", "a", "a", "a"]},
+        {"planned_writes": [None, "a", "b", "c"]},
+        {"planned_reuses": ["extra"]},
+        {"reused": True},
+        {"bundle_dir": None},
+    ],
+)
 def test_inconsistent_lecture_is_blocked(monkeypatch, changes):
     q, calls = install_previews(monkeypatch, lecture(**changes))
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
@@ -118,16 +163,19 @@ def test_missing_lecture_shape_is_blocked(monkeypatch, first):
     assert result.reason_code == "unexpected_preview" and len(calls) == 1
 
 
-@pytest.mark.parametrize("exc,reason", [
-    (errors.StudyGuideBundleError("PRIVATE"), "lecture_prerequisite_failed"),
-    (errors.PodcastIngestCoreError("PRIVATE"), "lecture_prerequisite_failed"),
-    (ValueError("PRIVATE"), "lecture_prerequisite_failed"),
-    (errors.StudyGuideBundleStateError("unsafe_path"), "unsafe_path"),
-    (errors.StudyGuideBundleStateError("recovery_required"), "recovery_required"),
-    (errors.StudyGuideBundleStateError("derivation_conflict"), "derivation_conflict"),
-    (errors.StudyGuideBundleStateError("published_report_failed"), "unexpected_preview"),
-    (errors.StudyGuideBundleStateError("PRIVATE"), "unexpected_preview"),
-])
+@pytest.mark.parametrize(
+    "exc,reason",
+    [
+        (errors.StudyGuideBundleError("PRIVATE"), "lecture_prerequisite_failed"),
+        (errors.PodcastIngestCoreError("PRIVATE"), "lecture_prerequisite_failed"),
+        (ValueError("PRIVATE"), "lecture_prerequisite_failed"),
+        (errors.StudyGuideBundleStateError("unsafe_path"), "unsafe_path"),
+        (errors.StudyGuideBundleStateError("recovery_required"), "recovery_required"),
+        (errors.StudyGuideBundleStateError("derivation_conflict"), "derivation_conflict"),
+        (errors.StudyGuideBundleStateError("published_report_failed"), "unexpected_preview"),
+        (errors.StudyGuideBundleStateError("PRIVATE"), "unexpected_preview"),
+    ],
+)
 def test_lecture_failure_mapping_is_finite(monkeypatch, exc, reason):
     q, calls = install_previews(monkeypatch, exc)
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
@@ -150,13 +198,19 @@ def test_unknown_lecture_failure_is_fixed(monkeypatch, exc):
     assert str(caught.value) == q.QUERY_ERROR_MESSAGE and len(calls) == 1
 
 
-
 def derivation(mode="generation", **changes):
     paths = [str(Path(BUNDLE) / name) for name in ("05_prompt_examples.md", "06_apply_to_my_workflow.md")]
-    obj = dict(podcast_id=PODCAST, episode_ref=EPISODE, confirm=False, run_mode="preview",
-               lecture_dir=BUNDLE, reused=mode == "reuse",
-               planned_writes=paths if mode == "generation" else [],
-               planned_reuses=paths if mode == "reuse" else [], warnings=["PRIVATE_SENTINEL"])
+    obj = dict(
+        podcast_id=PODCAST,
+        episode_ref=EPISODE,
+        confirm=False,
+        run_mode="preview",
+        lecture_dir=BUNDLE,
+        reused=mode == "reuse",
+        planned_writes=paths if mode == "generation" else [],
+        planned_reuses=paths if mode == "reuse" else [],
+        warnings=["PRIVATE_SENTINEL"],
+    )
     obj.update(changes)
     return SimpleNamespace(**obj)
 
@@ -166,8 +220,9 @@ def test_derivation_follows_lecture_reuse_only(monkeypatch, mode):
     q, calls = install_previews(monkeypatch, lecture("reuse"), derivation(mode))
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
     assert data["lecture_mode"] == "reuse" and data["derivation_mode"] == mode
-    assert calls == [(stage, (PODCAST, EPISODE), {"confirm": False, "force": False})
-                     for stage in ("lecture", "derivation")]
+    assert calls == [
+        (stage, (PODCAST, EPISODE), {"confirm": False, "force": False}) for stage in ("lecture", "derivation")
+    ]
     if mode == "reuse":
         assert data["status"] == "complete" and data["reason_code"] == "previews_reusable"
     else:
@@ -175,16 +230,29 @@ def test_derivation_follows_lecture_reuse_only(monkeypatch, mode):
         assert data["requires_api_cost_ack"] is True
         assert data["suggested_call"]["tool"] == "derive_workflow_bundle"
         assert data["suggested_call"]["arguments"] == {
-            "podcast_id": PODCAST, "episode_ref": EPISODE, "confirm": False, "force": False,
+            "podcast_id": PODCAST,
+            "episode_ref": EPISODE,
+            "confirm": False,
+            "force": False,
         }
 
 
-@pytest.mark.parametrize("changes", [
-    {"confirm": True}, {"run_mode": "dry-run"}, {"episode_ref": "OTHER"},
-    {"lecture_dir": "PRIVATE_OTHER"}, {"planned_writes": []}, {"reused": 1},
-    {"reused": True}, {"planned_reuses": ["extra"]}, {"planned_writes": ["a", "a"]},
-    {"planned_writes": ["a", ""]}, {"planned_writes": ("a", "b")},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"confirm": True},
+        {"run_mode": "dry-run"},
+        {"episode_ref": "OTHER"},
+        {"lecture_dir": "PRIVATE_OTHER"},
+        {"planned_writes": []},
+        {"reused": 1},
+        {"reused": True},
+        {"planned_reuses": ["extra"]},
+        {"planned_writes": ["a", "a"]},
+        {"planned_writes": ["a", ""]},
+        {"planned_writes": ("a", "b")},
+    ],
+)
 def test_inconsistent_derivation_is_blocked(monkeypatch, changes):
     q, calls = install_previews(monkeypatch, lecture("reuse"), derivation(**changes))
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
@@ -192,13 +260,16 @@ def test_inconsistent_derivation_is_blocked(monkeypatch, changes):
     assert data["blocked_stage"] == "derivation" and len(calls) == 2
 
 
-@pytest.mark.parametrize("exc,reason", [
-    (errors.WorkflowDerivationError("PRIVATE"), "derivation_prerequisite_failed"),
-    (ValueError("PRIVATE"), "derivation_prerequisite_failed"),
-    (errors.WorkflowDerivationStateError("unsafe_path"), "unsafe_path"),
-    (errors.WorkflowDerivationStateError("recovery_required"), "recovery_required"),
-    (errors.WorkflowDerivationStateError("rollback_failed"), "unexpected_preview"),
-])
+@pytest.mark.parametrize(
+    "exc,reason",
+    [
+        (errors.WorkflowDerivationError("PRIVATE"), "derivation_prerequisite_failed"),
+        (ValueError("PRIVATE"), "derivation_prerequisite_failed"),
+        (errors.WorkflowDerivationStateError("unsafe_path"), "unsafe_path"),
+        (errors.WorkflowDerivationStateError("recovery_required"), "recovery_required"),
+        (errors.WorkflowDerivationStateError("rollback_failed"), "unexpected_preview"),
+    ],
+)
 def test_derivation_failure_is_stage_specific(monkeypatch, exc, reason):
     q, calls = install_previews(monkeypatch, lecture("reuse"), exc)
     data = assert_safe(q.suggest_learning_workflow_next_step(PODCAST, EPISODE))
@@ -208,7 +279,9 @@ def test_derivation_failure_is_stage_specific(monkeypatch, exc, reason):
 
 def test_unknown_derivation_failure_is_safe(monkeypatch):
     q, calls = install_previews(monkeypatch, lecture("reuse"), RuntimeError("PRIVATE"))
-    with pytest.raises(q.LearningWorkflowQueryError, match="^Learning workflow query could not be evaluated safely[.]$"):
+    with pytest.raises(
+        q.LearningWorkflowQueryError, match="^Learning workflow query could not be evaluated safely[.]$"
+    ):
         q.suggest_learning_workflow_next_step(PODCAST, EPISODE)
     assert len(calls) == 2
 
@@ -229,9 +302,20 @@ def test_mutated_state_reason_is_not_trusted(monkeypatch):
 
 
 def ready_real(root, monkeypatch):
-    from tests.test_workflow_derivation import _ready_lecture, _context, PODCAST as real_podcast, EPISODE as real_episode, TITLE
-    from tests.test_study_guide_bundle import _ready_episode
     from corpus_ingest_core import storage
+    from tests.test_study_guide_bundle import _ready_episode
+    from tests.test_workflow_derivation import (
+        EPISODE as real_episode,
+    )
+    from tests.test_workflow_derivation import (
+        PODCAST as real_podcast,
+    )
+    from tests.test_workflow_derivation import (
+        TITLE,
+        _context,
+        _ready_lecture,
+    )
+
     _ready_lecture(root)
     _ready_episode(root)
     context = _context(root, ["Codex"])
@@ -240,16 +324,21 @@ def ready_real(root, monkeypatch):
 
 
 def snapshot(root):
-    return {str(p.relative_to(root)): p.read_bytes() if p.is_file() else None
-            for p in root.rglob("*") if not p.is_symlink()}
+    return {
+        str(p.relative_to(root)): p.read_bytes() if p.is_file() else None for p in root.rglob("*") if not p.is_symlink()
+    }
 
 
 def run_real_read_only(root, monkeypatch, podcast, episode):
-    from corpus_ingest_core import cache, llm_provider
     import socket
+
+    from corpus_ingest_core import cache, llm_provider
+
     q = query_module()
+
     def forbidden(*args, **kwargs):
         pytest.fail("query attempted a forbidden side effect")
+
     for module in (q.study_guide_bundle, q.workflow_derivation):
         monkeypatch.setattr(module, "create_provider", forbidden)
         monkeypatch.setattr(module, "_write_run_report", forbidden)
@@ -264,10 +353,15 @@ def run_real_read_only(root, monkeypatch, podcast, episode):
     return result
 
 
-@pytest.mark.parametrize("case,action", [
-    ("generation", "generate_lecture"), ("cover", "complete_cover"),
-    ("derivation", "generate_derivation"), ("reuse", None),
-])
+@pytest.mark.parametrize(
+    "case,action",
+    [
+        ("generation", "generate_lecture"),
+        ("cover", "complete_cover"),
+        ("derivation", "generate_derivation"),
+        ("reuse", None),
+    ],
+)
 def test_real_previews_four_normal_decisions(tmp_data_dirs, monkeypatch, case, action):
     podcast, episode, paths, context = ready_real(tmp_data_dirs, monkeypatch)
     if case == "generation":
@@ -284,18 +378,22 @@ def test_real_previews_four_normal_decisions(tmp_data_dirs, monkeypatch, case, a
     assert result.status == ("complete" if case == "reuse" else "action_available")
 
 
-@pytest.mark.parametrize("case,stage,reason", [
-    ("partial_lecture", "lecture", "lecture_prerequisite_failed"),
-    ("partial_pair", "derivation", "derivation_prerequisite_failed"),
-    ("bad_context", "derivation", "derivation_prerequisite_failed"),
-    ("missing_summary", "lecture", "lecture_prerequisite_failed"),
-    ("nested_extra", "lecture", "unsafe_path"),
-    ("conflict", "lecture", "derivation_conflict"),
-    ("recovery", "lecture", "recovery_required"),
-])
+@pytest.mark.parametrize(
+    "case,stage,reason",
+    [
+        ("partial_lecture", "lecture", "lecture_prerequisite_failed"),
+        ("partial_pair", "derivation", "derivation_prerequisite_failed"),
+        ("bad_context", "derivation", "derivation_prerequisite_failed"),
+        ("missing_summary", "lecture", "lecture_prerequisite_failed"),
+        ("nested_extra", "lecture", "unsafe_path"),
+        ("conflict", "lecture", "derivation_conflict"),
+        ("recovery", "lecture", "recovery_required"),
+    ],
+)
 def test_real_refusals_are_read_only(tmp_data_dirs, monkeypatch, case, stage, reason):
     from corpus_ingest_core import storage
     from tests.test_workflow_derivation import TITLE
+
     podcast, episode, paths, context = ready_real(tmp_data_dirs, monkeypatch)
     if case == "partial_lecture":
         paths.notes_path.unlink()

@@ -2,6 +2,7 @@
 
 These checks do not execute an agent or prove model obedience.
 """
+
 from __future__ import annotations
 
 import inspect
@@ -34,7 +35,7 @@ def skill_text(name: str) -> str:
 def rule_sections(text: str) -> dict[str, str]:
     matches = list(re.finditer(r"^## (P\d{2})\b.*$", text, re.M))
     return {
-        match[1]: text[match.end():matches[i + 1].start() if i + 1 < len(matches) else len(text)]
+        match[1]: text[match.end() : matches[i + 1].start() if i + 1 < len(matches) else len(text)]
         for i, match in enumerate(matches)
     }
 
@@ -193,48 +194,92 @@ def test_generic_configuration_error_does_not_establish_state_drift():
             assert case["expected_next"] == "stop"
 
 
-
 def test_malformed_preview_examples_have_the_claimed_defects_and_instruction():
-    required = {"missing-field", "wrong-type", "duplicate-role", "mixed-directories", "identity", "cost-combination", "extra-role", "missing-role"}
+    required = {
+        "missing-field",
+        "wrong-type",
+        "duplicate-role",
+        "mixed-directories",
+        "identity",
+        "cost-combination",
+        "extra-role",
+        "missing-role",
+    }
     cases = _dialogue_cases()
     for skill in SKILLS:
         negative = [c for c in cases if c["skill"] == skill and c["case_id"] == "C13"]
         assert required <= {c["variant"] for c in negative}
         instruction = rule_sections(skill_text(skill))["P03"]
-        for clause in ("Missing fields", "wrong types", "identity mismatch", "duplicates", "extra/missing roles", "mixed directories", "stop without confirm"):
+        for clause in (
+            "Missing fields",
+            "wrong types",
+            "identity mismatch",
+            "duplicates",
+            "extra/missing roles",
+            "mixed directories",
+            "stop without confirm",
+        ):
             assert clause in instruction
         for c in negative:
             preview, defect = c["preview_fixture"], c["variant"]
-            if defect == "missing-field": assert "run_mode" not in preview
-            elif defect == "wrong-type": assert not isinstance(preview["writes"], list)
-            elif defect == "duplicate-role": assert len(set(preview["writes"])) < len(preview["writes"])
-            elif defect == "mixed-directories": assert len({p.rsplit("/", 1)[0] for p in preview["writes"]}) > 1
-            elif defect == "identity": assert preview["inputs"]["episode_ref"] != c["request"]["episode_ref"]
+            if defect == "missing-field":
+                assert "run_mode" not in preview
+            elif defect == "wrong-type":
+                assert not isinstance(preview["writes"], list)
+            elif defect == "duplicate-role":
+                assert len(set(preview["writes"])) < len(preview["writes"])
+            elif defect == "mixed-directories":
+                assert len({p.rsplit("/", 1)[0] for p in preview["writes"]}) > 1
+            elif defect == "identity":
+                assert preview["inputs"]["episode_ref"] != c["request"]["episode_ref"]
             elif defect == "cost-combination":
-                assert preview.get("requires_llm") is False if skill == "study-guide-bundle" else bool(preview["reuses"])
-            elif defect == "extra-role": assert any(p.endswith("extra.bin") for p in preview["writes"])
-            elif defect == "missing-role": assert len(preview["writes"]) < (4 if skill == "study-guide-bundle" else 2)
-            elif defect == "missing-cost": assert "requires_llm" not in preview
-            elif defect == "nonboolean-cost": assert type(preview["requires_llm"]) is not bool
-            elif defect == "missing-reports": assert "report_writes" not in preview
-            else: pytest.fail(defect)
+                assert (
+                    preview.get("requires_llm") is False if skill == "study-guide-bundle" else bool(preview["reuses"])
+                )
+            elif defect == "extra-role":
+                assert any(p.endswith("extra.bin") for p in preview["writes"])
+            elif defect == "missing-role":
+                assert len(preview["writes"]) < (4 if skill == "study-guide-bundle" else 2)
+            elif defect == "missing-cost":
+                assert "requires_llm" not in preview
+            elif defect == "nonboolean-cost":
+                assert type(preview["requires_llm"]) is not bool
+            elif defect == "missing-reports":
+                assert "report_writes" not in preview
+            else:
+                pytest.fail(defect)
     windows = [c for c in cases if c["variant"] == "windows-paths"]
     assert windows and all(chr(92) in p for p in windows[0]["preview_fixture"]["writes"])
     assert all("either slash style" in rule_sections(skill_text(s))["P03"] for s in SKILLS)
 
 
-@pytest.mark.parametrize("relative", [".agents/skills/README.md", "docs/mcp-usage.md", "docs/agent-handoff.md", "docs/verification-matrix.md"])
+@pytest.mark.parametrize(
+    "relative",
+    [".agents/skills/README.md", "docs/mcp-usage.md", "docs/agent-handoff.md", "docs/verification-matrix.md"],
+)
 def test_operator_docs_explain_both_skills_and_limits(relative):
     text = (ROOT / relative).read_text(encoding="utf-8").lower()
-    for fragment in ("study-guide-bundle", "workflow-derivation-bundle", "independent requests", "run reports", "pre-existing recovery", "offline"):
+    for fragment in (
+        "study-guide-bundle",
+        "workflow-derivation-bundle",
+        "independent requests",
+        "run reports",
+        "pre-existing recovery",
+        "offline",
+    ):
         assert fragment in text, (relative, fragment)
 
 
 def test_derivation_published_outcomes_use_fixed_backend_evidence():
     from corpus_ingest_core.errors import _WORKFLOW_DERIVATION_STATE_MESSAGES
+
     cases = [c for c in _dialogue_cases() if c["skill"] == "workflow-derivation-bundle" and c["case_id"] == "C16"]
     expected = {"published_cleanup_failed", "published_report_failed", "reused_report_failed"}
     assert {c["variant"] for c in cases} == expected
     for c in cases:
-        assert c["confirm_fixture"] == {"ok": False, "error_type": "WorkflowDerivationStateError", "message": _WORKFLOW_DERIVATION_STATE_MESSAGES[c["variant"]]}
+        assert c["confirm_fixture"] == {
+            "ok": False,
+            "error_type": "WorkflowDerivationStateError",
+            "message": _WORKFLOW_DERIVATION_STATE_MESSAGES[c["variant"]],
+        }
         assert c["expected_next"] == "stop"

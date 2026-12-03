@@ -1,4 +1,5 @@
 """Pure codec and fingerprints for study-guide lineage (SPEC049)."""
+
 from __future__ import annotations
 
 import json
@@ -16,25 +17,42 @@ INPUT_ROLES = ("semantic_summary",)
 OUTPUT_ROLES = ("output_03", "output_04", "output_07")
 CHANGED_ROLES = (*INPUT_ROLES, "recipe", "request", *OUTPUT_ROLES)
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-_FIELDS = {"schema_version", "recipe_version", "family", "podcast_id", "episode_ref",
-           "identity_stem_sha256", "input_sha256", "request_sha256", "output_sha256"}
+_FIELDS = {
+    "schema_version",
+    "recipe_version",
+    "family",
+    "podcast_id",
+    "episode_ref",
+    "identity_stem_sha256",
+    "input_sha256",
+    "request_sha256",
+    "output_sha256",
+}
 
 
 class RecordError(ValueError):
     """A finite receipt validation outcome; never carries record content."""
+
     def __init__(self, reason: str = "invalid_record") -> None:
         self.reason = reason
         super().__init__(reason)
 
 
-def generation_record(podcast_id: str, episode_ref: str, stem: str,
-                      source_text: str, messages: list[dict[str, str]]) -> dict[str, Any]:
+def generation_record(
+    podcast_id: str, episode_ref: str, stem: str, source_text: str, messages: list[dict[str, str]]
+) -> dict[str, Any]:
     """Capture exactly consumed summary/request before provider execution."""
-    return {"schema_version": SCHEMA_VERSION, "recipe_version": RECIPE_VERSION,
-            "family": "study_guide", "podcast_id": podcast_id, "episode_ref": episode_ref,
-            "identity_stem_sha256": bytes_digest(stem.encode("utf-8")),
-            "input_sha256": {"semantic_summary": bytes_digest(source_text.encode("utf-8"))},
-            "request_sha256": canonical_digest(messages), "output_sha256": {}}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "recipe_version": RECIPE_VERSION,
+        "family": "study_guide",
+        "podcast_id": podcast_id,
+        "episode_ref": episode_ref,
+        "identity_stem_sha256": bytes_digest(stem.encode("utf-8")),
+        "input_sha256": {"semantic_summary": bytes_digest(source_text.encode("utf-8"))},
+        "request_sha256": canonical_digest(messages),
+        "output_sha256": {},
+    }
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -62,9 +80,13 @@ def _validate(record: Any) -> None:
     if record["family"] != "study_guide":
         raise RecordError()
     podcast, episode = record["podcast_id"], record["episode_ref"]
-    if (not isinstance(podcast, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", podcast)
-            or not isinstance(episode, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", episode)
-            or episode.casefold() in {"latest", "next"}):
+    if (
+        not isinstance(podcast, str)
+        or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", podcast)
+        or not isinstance(episode, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", episode)
+        or episode.casefold() in {"latest", "next"}
+    ):
         raise RecordError()
     if not _is_digest(record["identity_stem_sha256"]) or not _is_digest(record["request_sha256"]):
         raise RecordError()

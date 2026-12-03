@@ -17,7 +17,8 @@ from typing import Any
 
 import yaml
 
-from . import storage, study_guide_lineage as lineage
+from . import storage
+from . import study_guide_lineage as lineage
 from .canonical_transcript import (
     CanonicalTranscriptResolutionError,
     resolve_canonical_transcript_asset_paths,
@@ -54,8 +55,7 @@ _MAX_SOURCE_BYTES = 2 * 1024 * 1024
 _MAX_TRANSCRIPT_JSON_BYTES = 64 * 1024 * 1024
 _RESERVED_EPISODE_REFS = frozenset({"latest", "next"})
 _MISSING_SUMMARY = (
-    "canonical learning-notes semantic summary is missing; "
-    "generate it first — this runner does not create summaries"
+    "canonical learning-notes semantic summary is missing; generate it first — this runner does not create summaries"
 )
 REQUIRED_PROFILE = LEARNING_NOTES
 
@@ -228,10 +228,17 @@ def inspect_study_guide_lineage(podcast_id: str, episode_ref: str) -> dict[str, 
         raise ValueError(LINEAGE_INVALID_IDENTITY_MESSAGE) from None
 
     def result(status: str, reason: str, changed: list[str] | None = None) -> dict[str, Any]:
-        return {"podcast_id": podcast_id, "episode_ref": episode_ref, "status": status, "reason": reason,
-                "changed_roles": changed or [], "scope": "study_guide_inputs_outputs",
-                "read_only": True, "network_access": False,
-                "warnings": ["study_guide_scope_only", "non_atomic_observation"]}
+        return {
+            "podcast_id": podcast_id,
+            "episode_ref": episode_ref,
+            "status": status,
+            "reason": reason,
+            "changed_roles": changed or [],
+            "scope": "study_guide_inputs_outputs",
+            "read_only": True,
+            "network_access": False,
+            "warnings": ["study_guide_scope_only", "non_atomic_observation"],
+        }
 
     try:
         profile = load_podcast_profile(podcast_id)
@@ -301,8 +308,7 @@ def describe_study_guide_plan(result: StudyGuideBundleResult) -> dict[str, Any]:
 
     bundle_dir = Path(result.bundle_dir)
     lecture_writes = {
-        str(bundle_dir / name)
-        for name in ("03_full_summary.md", "04_learning_notes.md", "07_final_study_guide.md")
+        str(bundle_dir / name) for name in ("03_full_summary.md", "04_learning_notes.md", "07_final_study_guide.md")
     }
     reports = storage.study_guide_run_asset_paths(result.podcast_id, result.episode_ref)
     return {
@@ -380,9 +386,7 @@ def _resolve_source_path(podcast_id: str, episode_ref: str) -> tuple[Path, Path]
 
 def _is_reparse(value: Any) -> bool:
     attributes = getattr(value, "st_file_attributes", 0) or 0
-    return stat.S_ISLNK(value.st_mode) or bool(
-        attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-    )
+    return stat.S_ISLNK(value.st_mode) or bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
 
 
 def _read_record(path: Path) -> dict[str, Any]:
@@ -396,8 +400,11 @@ def _read_record(path: Path) -> dict[str, Any]:
 
 
 def _record_identity_matches(record: dict[str, Any], podcast_id: str, episode_ref: str, stem: str) -> bool:
-    return (record["podcast_id"] == podcast_id and record["episode_ref"] == episode_ref
-            and record["identity_stem_sha256"] == lineage.bytes_digest(stem.encode("utf-8")))
+    return (
+        record["podcast_id"] == podcast_id
+        and record["episode_ref"] == episode_ref
+        and record["identity_stem_sha256"] == lineage.bytes_digest(stem.encode("utf-8"))
+    )
 
 
 def _preflight_record(path: Path, podcast_id: str, episode_ref: str, stem: str) -> None:
@@ -458,8 +465,7 @@ def _has_derivation(bundle_dir: Path) -> bool:
     if _lstat(bundle_dir) is None:
         return False
     return any(
-        _lstat(bundle_dir / name) is not None
-        for name in ("05_prompt_examples.md", "06_apply_to_my_workflow.md")
+        _lstat(bundle_dir / name) is not None for name in ("05_prompt_examples.md", "06_apply_to_my_workflow.md")
     )
 
 
@@ -781,8 +787,9 @@ def _cleanup_committed_backup(old: Path, *, created: bool) -> None:
         raise StudyGuideBundleStateError("published_cleanup_failed") from exc
 
 
-def _atomic_write_bundle(paths: storage.StudyGuideBundlePaths, files: dict[str, str],
-                         *, record: dict[str, Any] | None = None) -> None:
+def _atomic_write_bundle(
+    paths: storage.StudyGuideBundlePaths, files: dict[str, str], *, record: dict[str, Any] | None = None
+) -> None:
     dest = paths.bundle_dir
     part = dest.with_name(dest.name + ".part")
     old = dest.with_name(dest.name + ".old")

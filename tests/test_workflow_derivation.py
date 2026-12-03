@@ -296,11 +296,7 @@ def test_failed_publish_leaves_neither_derivation_file(tmp_data_dirs, monkeypatc
     def rename(self, target):
         target_path = Path(target)
         staged_06 = self / "06_apply_to_my_workflow.md"
-        if (
-            target_path.resolve() == bundle.resolve()
-            and self.resolve() != bundle.resolve()
-            and staged_06.is_file()
-        ):
+        if target_path.resolve() == bundle.resolve() and self.resolve() != bundle.resolve() and staged_06.is_file():
             publishes["count"] += 1
             if publishes["count"] == 1:
                 raise OSError("boom")

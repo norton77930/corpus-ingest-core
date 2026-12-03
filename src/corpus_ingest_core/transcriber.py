@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .artifact_preservation import preserve_partial_artifacts
 from .config import load_podcast_profile
 from .downloader import download_audio
 from .episode_claim import episode_writer_claimed
@@ -17,7 +18,6 @@ from .errors import (
 from .models import AudioAsset, TranscriptAsset
 from .storage import transcript_asset_paths
 from .validator import validate_transcript
-from .artifact_preservation import preserve_partial_artifacts
 
 DEFAULT_TRANSCRIPTION_MODEL = "tiny"
 PROGRESS_WRITE_INTERVAL = 25

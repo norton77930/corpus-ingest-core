@@ -21,8 +21,8 @@ from tests.test_study_guide_bundle import (
     EPISODE,
     PODCAST,
     TITLE,
-    _FakeProvider,
     _arm_publisher_dest_lstat,
+    _FakeProvider,
     _forbid_provider,
     _generated_bundle,
     _non_cover_bytes,
@@ -79,11 +79,11 @@ def test_preview_delegates_once_and_hides_ack(monkeypatch, tmp_path):
     from corpus_ingest_core import mcp_server
 
     calls = []
-    bundle_dir = tmp_path / 'lectures' / 'stem'
+    bundle_dir = tmp_path / "lectures" / "stem"
 
     def run(*args, **kwargs):
         calls.append((args, kwargs))
-        return _result(bundle_dir=str(bundle_dir), planned_writes=[str(bundle_dir / '03_full_summary.md')])
+        return _result(bundle_dir=str(bundle_dir), planned_writes=[str(bundle_dir / "03_full_summary.md")])
 
     monkeypatch.setattr(mcp_server.study_guide_bundle, "run_study_guide_bundle", run)
     response = mcp_server.generate_study_guide_bundle(
@@ -194,8 +194,7 @@ def test_real_preview_refuses_missing_and_finance_sources(tmp_data_dirs):
 
 
 def test_confirm_reevaluates_after_fixture_drift(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _ready_episode(tmp_data_dirs)
     preview = mcp_server.generate_study_guide_bundle(PODCAST, EPISODE)
@@ -255,8 +254,7 @@ def test_real_confirm_writes_four_files(tmp_data_dirs, monkeypatch):
 
 
 def test_real_reuse_and_cover_only_need_no_ack(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
     _forbid_provider(monkeypatch)
@@ -277,8 +275,7 @@ def test_real_reuse_and_cover_only_need_no_ack(tmp_data_dirs, monkeypatch):
 
 
 def test_real_force_with_derivation_refuses_before_provider(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
     directory = storage.study_guide_bundle_paths(PODCAST, EPISODE, TITLE).bundle_dir
@@ -325,14 +322,11 @@ def test_real_report_failure_names_the_post_commit_state(tmp_data_dirs, monkeypa
     assert "data" not in response
 
 
-_UNSAFE_MESSAGE = (
-    "A study-guide source or destination path is unsafe or unreadable; publication is refused."
-)
+_UNSAFE_MESSAGE = "A study-guide source or destination path is unsafe or unreadable; publication is refused."
 
 
 def test_tool_refuses_extra_metadata_failure_without_leaking(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
     directory = storage.study_guide_bundle_paths(PODCAST, EPISODE, TITLE).bundle_dir
@@ -364,8 +358,7 @@ def test_tool_refuses_extra_metadata_failure_without_leaking(tmp_data_dirs, monk
 
 @pytest.mark.parametrize("confirm", [False, True])
 def test_tool_refuses_cover_io_error_without_leaking(tmp_data_dirs, monkeypatch, confirm):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
     directory = storage.study_guide_bundle_paths(PODCAST, EPISODE, TITLE).bundle_dir
@@ -394,8 +387,7 @@ def test_tool_refuses_cover_io_error_without_leaking(tmp_data_dirs, monkeypatch,
 
 
 def test_tool_dir_meta_dest_failure_without_leaking(tmp_data_dirs, monkeypatch):
-    from corpus_ingest_core import mcp_server
-    from corpus_ingest_core import storage
+    from corpus_ingest_core import mcp_server, storage
 
     _generated_bundle(tmp_data_dirs, monkeypatch)
     directory = storage.study_guide_bundle_paths(PODCAST, EPISODE, TITLE).bundle_dir

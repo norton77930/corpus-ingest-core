@@ -1,10 +1,13 @@
 """Pure bounded source-preparation policy and lazy runtime observation."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import importlib
+from dataclasses import dataclass
 
-MODELS = frozenset({"tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large-v3", "turbo"})
+MODELS = frozenset(
+    {"tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large-v3", "turbo"}
+)
 PRECISIONS = {"cpu": frozenset({"int8", "float32"}), "cuda": frozenset({"int8", "float16", "float32"})}
 
 
@@ -29,9 +32,15 @@ def parse(value, *, language: str | None = None, recorded: bool = False) -> Tran
         raise InvalidTranscriptionSettings()
     if any(type(value[k]) is not str for k in ("model", "device", "compute_type")):
         raise InvalidTranscriptionSettings()
-    if value["model"] not in MODELS or value["device"] not in PRECISIONS or value["compute_type"] not in PRECISIONS[value["device"]]:
+    if (
+        value["model"] not in MODELS
+        or value["device"] not in PRECISIONS
+        or value["compute_type"] not in PRECISIONS[value["device"]]
+    ):
         raise InvalidTranscriptionSettings()
-    if (language is not None and value["model"].endswith(".en") and language != "en") or (recorded and value["vad_filter"] is not True):
+    if (language is not None and value["model"].endswith(".en") and language != "en") or (
+        recorded and value["vad_filter"] is not True
+    ):
         raise InvalidTranscriptionSettings()
     return TranscriptionSettings(**{k: value[k] for k in ("model", "device", "compute_type")})
 
@@ -43,7 +52,9 @@ def resolve(profile) -> TranscriptionSettings:
 def actual(payload) -> dict | None:
     """Only complete recorded evidence; never fill gaps from current policy."""
     try:
-        return parse({k: payload[k] for k in ("model", "device", "compute_type", "vad_filter")}, recorded=True).as_dict()
+        return parse(
+            {k: payload[k] for k in ("model", "device", "compute_type", "vad_filter")}, recorded=True
+        ).as_dict()
     except (KeyError, TypeError, InvalidTranscriptionSettings):
         return None
 
@@ -54,6 +65,8 @@ def runtime_available(settings: TranscriptionSettings) -> bool:
         return True
     try:
         runtime = importlib.import_module("ctranslate2")
-        return runtime.get_cuda_device_count() > 0 and settings.compute_type in runtime.get_supported_compute_types("cuda")
+        return runtime.get_cuda_device_count() > 0 and settings.compute_type in runtime.get_supported_compute_types(
+            "cuda"
+        )
     except Exception:
         return False

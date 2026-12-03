@@ -1,11 +1,23 @@
-from pathlib import Path
 import re
+from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "specs/052-learning-workflow-advance"
 
 
 def test_spec052_package_traceability():
-    for name in ["spec.md", "plan.md", "tasks.md", "research.md", "data-model.md", "contracts/advance.md", "quickstart.md", "checklists/requirements.md", "checklists/safety.md", "workflow-record.md"]:
+    for name in [
+        "spec.md",
+        "plan.md",
+        "tasks.md",
+        "research.md",
+        "data-model.md",
+        "contracts/advance.md",
+        "quickstart.md",
+        "checklists/requirements.md",
+        "checklists/safety.md",
+        "workflow-record.md",
+    ]:
         assert (PACKAGE / name).is_file(), name
     spec = (PACKAGE / "spec.md").read_text(encoding="utf-8")
     tasks = (PACKAGE / "tasks.md").read_text(encoding="utf-8")
@@ -23,6 +35,10 @@ def test_authorized038044_completion_bookkeeping():
 
 
 def test_registry052_lifecycle():
-    entries = [line for line in (ROOT / "specs/README.md").read_text(encoding="utf-8").splitlines() if line.startswith("- `052-learning-workflow-advance`:")]
+    entries = [
+        line
+        for line in (ROOT / "specs/README.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("- `052-learning-workflow-advance`:")
+    ]
     assert len(entries) == 1 and "32" in entries[0]
     assert "Implementation in progress" in entries[0] or "Implemented" in entries[0]

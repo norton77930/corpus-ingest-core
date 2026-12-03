@@ -1,8 +1,12 @@
 """Append-only read-query Tool30 for learning-bundle recovery."""
+
 from __future__ import annotations
+
 from typing import Any
+
 from . import learning_bundle_recovery
 from .mcp_runtime import mcp, tool_error, tool_success
+
 
 @mcp.tool()
 def inspect_learning_bundle_recovery(podcast_id: str, episode_ref: str) -> dict[str, Any]:

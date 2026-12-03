@@ -1,4 +1,5 @@
 """Pure codec and fingerprints for workflow derivation lineage (SPEC048)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -15,12 +16,23 @@ INPUT_ROLES = ("lecture_03", "lecture_04", "lecture_07", "effective_context")
 OUTPUT_ROLES = ("output_05", "output_06")
 CHANGED_ROLES = (*INPUT_ROLES, "recipe", "request", *OUTPUT_ROLES)
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-_FIELDS = {"schema_version", "recipe_version", "family", "podcast_id", "episode_ref",
-           "identity_stem_sha256", "context_origin", "input_sha256", "request_sha256", "output_sha256"}
+_FIELDS = {
+    "schema_version",
+    "recipe_version",
+    "family",
+    "podcast_id",
+    "episode_ref",
+    "identity_stem_sha256",
+    "context_origin",
+    "input_sha256",
+    "request_sha256",
+    "output_sha256",
+}
 
 
 class RecordError(ValueError):
     """A finite receipt validation outcome; never carries record content."""
+
     def __init__(self, reason: str = "invalid_record") -> None:
         self.reason = reason
         super().__init__(reason)
@@ -39,18 +51,34 @@ def canonical_digest(value: Any) -> str:
 
 
 def input_digests(lecture_text: dict[str, str], allowed_tools: list[str]) -> dict[str, str]:
-    return {**{f"lecture_{role}": bytes_digest(lecture_text[role].encode("utf-8")) for role in ("03", "04", "07")},
-            "effective_context": canonical_digest(allowed_tools)}
+    return {
+        **{f"lecture_{role}": bytes_digest(lecture_text[role].encode("utf-8")) for role in ("03", "04", "07")},
+        "effective_context": canonical_digest(allowed_tools),
+    }
 
 
-def generation_record(podcast_id: str, episode_ref: str, stem: str, context_origin: str,
-                      lecture_text: dict[str, str], allowed_tools: list[str], messages: list[dict[str, str]]) -> dict[str, Any]:
+def generation_record(
+    podcast_id: str,
+    episode_ref: str,
+    stem: str,
+    context_origin: str,
+    lecture_text: dict[str, str],
+    allowed_tools: list[str],
+    messages: list[dict[str, str]],
+) -> dict[str, Any]:
     """Capture inputs before provider execution; outputs are filled during staging."""
-    return {"schema_version": SCHEMA_VERSION, "recipe_version": RECIPE_VERSION,
-            "family": "workflow_derivation", "podcast_id": podcast_id, "episode_ref": episode_ref,
-            "identity_stem_sha256": bytes_digest(stem.encode("utf-8")), "context_origin": context_origin,
-            "input_sha256": input_digests(lecture_text, allowed_tools),
-            "request_sha256": canonical_digest(messages), "output_sha256": {}}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "recipe_version": RECIPE_VERSION,
+        "family": "workflow_derivation",
+        "podcast_id": podcast_id,
+        "episode_ref": episode_ref,
+        "identity_stem_sha256": bytes_digest(stem.encode("utf-8")),
+        "context_origin": context_origin,
+        "input_sha256": input_digests(lecture_text, allowed_tools),
+        "request_sha256": canonical_digest(messages),
+        "output_sha256": {},
+    }
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -78,9 +106,13 @@ def _validate(record: Any) -> None:
     if record["family"] != "workflow_derivation" or record["context_origin"] not in ("default", "custom"):
         raise RecordError()
     podcast, episode = record["podcast_id"], record["episode_ref"]
-    if (not isinstance(podcast, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", podcast)
-            or not isinstance(episode, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", episode)
-            or episode.casefold() in {"latest", "next"}):
+    if (
+        not isinstance(podcast, str)
+        or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", podcast)
+        or not isinstance(episode, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", episode)
+        or episode.casefold() in {"latest", "next"}
+    ):
         raise RecordError()
     if not _is_digest(record["identity_stem_sha256"]) or not _is_digest(record["request_sha256"]):
         raise RecordError()

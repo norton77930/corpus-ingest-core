@@ -201,16 +201,30 @@ def test_completion_rejection_messages_have_one_defining_module():
     )
 
 
-
 def test_learning_groups_are_explicitly_imported_in_registry_order():
     tree = ast.parse((SRC_DIR / "mcp_server.py").read_text(encoding="utf-8"))
-    groups = [alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
-              and node.module is None for alias in node.names if alias.name.startswith("mcp_tools_")]
+    groups = [
+        alias.name
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.module is None
+        for alias in node.names
+        if alias.name.startswith("mcp_tools_")
+    ]
     assert groups[-10:] == [
-        "mcp_tools_workflow_derivation", "mcp_tools_study_guide", "mcp_tools_learning_workflow", "mcp_tools_workflow_lineage", "mcp_tools_study_guide_lineage", "mcp_tools_learning_recovery", "mcp_tools_learning_status", "mcp_tools_learning_advance", "mcp_tools_source_preparation", "mcp_tools_source_content",
+        "mcp_tools_workflow_derivation",
+        "mcp_tools_study_guide",
+        "mcp_tools_learning_workflow",
+        "mcp_tools_workflow_lineage",
+        "mcp_tools_study_guide_lineage",
+        "mcp_tools_learning_recovery",
+        "mcp_tools_learning_status",
+        "mcp_tools_learning_advance",
+        "mcp_tools_source_preparation",
+        "mcp_tools_source_content",
     ]
 
 
 def test_study_guide_lineage_group_is_reexported():
-    from corpus_ingest_core import mcp_server,mcp_tools_study_guide_lineage
+    from corpus_ingest_core import mcp_server, mcp_tools_study_guide_lineage
+
     assert mcp_server.inspect_study_guide_lineage is mcp_tools_study_guide_lineage.inspect_study_guide_lineage
