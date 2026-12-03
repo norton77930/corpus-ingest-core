@@ -99,12 +99,18 @@ def tmp_data_dirs(monkeypatch, tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def configured_source(tmp_data_dirs, monkeypatch):
+def configured_source(tmp_data_dirs, monkeypatch, host_allows_owned_workers):
     """Isolated data roots plus a profile registry and offline metadata fakes.
 
     Shared by the source-preparation test modules; preview must never download.
+    The host's job-object policy is pinned to "no job" so in-process tests do
+    not depend on the machine that runs them (a CI runner can forbid breakaway,
+    which turns every preview into ``worker_host_incompatible``). Tests about
+    the policy itself patch ``_windows_job_limits`` or ``_worker_flags`` again.
     """
-    from corpus_ingest_core import config, x_video_ingest, youtube_video_ingest
+    from corpus_ingest_core import config, source_preparation, x_video_ingest, youtube_video_ingest
+
+    monkeypatch.setattr(source_preparation, "_windows_job_limits", lambda: None)
 
     registry = tmp_data_dirs / "profiles.yaml"
     registry.write_text(
@@ -123,6 +129,32 @@ def configured_source(tmp_data_dirs, monkeypatch):
         )
         monkeypatch.setattr(module, "_acquire_audio", lambda *_: pytest.fail("preview must not download"))
     return tmp_data_dirs
+
+
+@pytest.fixture(scope="session")
+def host_allows_owned_workers():
+    """Whether this machine lets a worker outlive the process that starts it.
+
+    Read once, before ``configured_source`` pins the policy for a test.
+    """
+    from corpus_ingest_core import source_preparation
+
+    try:
+        source_preparation._worker_flags()
+    except source_preparation.PreparationError:
+        return False
+    return True
+
+
+@pytest.fixture
+def owned_worker_host(host_allows_owned_workers):
+    """Skip a real-process worker test on a host that forbids job breakaway.
+
+    Those tests start unpatched child processes, so the pinned policy in
+    ``configured_source`` cannot reach them.
+    """
+    if not host_allows_owned_workers:
+        pytest.skip("host job object forbids worker breakaway")
 
 
 @pytest.fixture

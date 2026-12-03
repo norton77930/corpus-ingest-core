@@ -264,9 +264,11 @@ def test_real_acquisition_failure_preserves_managed_partial(
     module = importlib.import_module("corpus_ingest_core." + module_name)
     monkeypatch.undo()
     # Reinstall only owned metadata/configuration; retain the real acquisition.
-    from corpus_ingest_core import config
+    from corpus_ingest_core import config, source_preparation
 
     monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", configured_source / "profiles.yaml")
+    # The undo above also dropped the fixture's host-policy pin.
+    monkeypatch.setattr(source_preparation, "_windows_job_limits", lambda: None)
     for name, value in vars(storage).copy().items():
         if name == "DATA_DIR":
             monkeypatch.setattr(storage, name, configured_source)
@@ -429,6 +431,7 @@ def wait_for_entered(root, timeout=15):
     pytest.fail("owned worker never entered acquisition")
 
 
+@pytest.mark.usefixtures("owned_worker_host")
 def test_real_owned_worker_survives_submitter_exit(configured_source):
     from corpus_ingest_core import source_preparation_jobs as jobs
 
@@ -453,6 +456,7 @@ def test_real_owned_worker_survives_submitter_exit(configured_source):
         (configured_source / "worker-gate").write_text("stop waiting")
 
 
+@pytest.mark.usefixtures("owned_worker_host")
 def test_owned_worker_interruption_retains_artifacts_and_slot(configured_source, monkeypatch):
     import signal
     from datetime import datetime, timedelta

@@ -118,6 +118,7 @@ def test_launch_error_preserves_known_job_reference(configured_source, monkeypat
     assert jobs.inspect(result["job_id"])["reason"] == "launch_failed"
 
 
+@pytest.mark.usefixtures("owned_worker_host")
 @pytest.mark.parametrize("configured", [False, True])
 def test_actual_owned_transport_submit_disconnect_and_later_status(configured_source, configured):
     from tests.test_source_preparation_transcription import DEFAULT, MEDIUM, configure
