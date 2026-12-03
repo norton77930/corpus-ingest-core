@@ -5,20 +5,19 @@
 
 from __future__ import annotations
 
-from .artifact_preservation import preserve_partial_artifacts
-
 import json
 import os
 import re
 import shutil
 import tempfile
-from dataclasses import asdict
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import storage, video_acquire
+from .artifact_preservation import preserve_partial_artifacts
 from .config import load_podcast_profile
 from .errors import (
     PodcastIngestCoreError,
@@ -199,8 +198,11 @@ def run_youtube_video_ingest(
     if registration_problem is not None:
         raise YoutubeVideoIngestFailedError(registration_problem)
 
-    progress_identity = {"podcast_id": identity.podcast_id, "episode_ref": identity.episode_ref,
-                         "canonical_url": identity.canonical_url}
+    progress_identity = {
+        "podcast_id": identity.podcast_id,
+        "episode_ref": identity.episode_ref,
+        "canonical_url": identity.canonical_url,
+    }
     if progress_callback is not None:
         progress_callback("transcribing" if audio_exists else "downloading", progress_identity)
     if not audio_exists:

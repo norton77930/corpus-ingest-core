@@ -6,19 +6,19 @@
 
 from __future__ import annotations
 
-from .artifact_preservation import preserve_partial_artifacts
-
 import json
+import os
 import re
 import shutil
 import tempfile
-from dataclasses import asdict, dataclass
 from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 from . import storage, video_acquire
+from .artifact_preservation import preserve_partial_artifacts
 from .config import load_podcast_profile
 from .errors import (
     PodcastIngestCoreError,
@@ -223,8 +223,11 @@ def run_x_video_ingest(
     if registration_problem is not None:
         raise XVideoIngestFailedError(registration_problem)
 
-    progress_identity = {"podcast_id": identity.podcast_id, "episode_ref": identity.episode_ref,
-                         "canonical_url": identity.canonical_url}
+    progress_identity = {
+        "podcast_id": identity.podcast_id,
+        "episode_ref": identity.episode_ref,
+        "canonical_url": identity.canonical_url,
+    }
     if progress_callback is not None:
         progress_callback("transcribing" if audio_exists else "downloading", progress_identity)
     if not audio_exists:
@@ -323,10 +326,30 @@ def _write_seed(seed_target: Path, seed: CorpusEpisodeSeed) -> None:
         raise
 
 
+def _work_dir_is_under_data(work_dir: str | Path) -> bool:
+    """Lexical containment, same algorithm as ``youtube_video_ingest``.
+
+    Use abspath+normcase+commonpath on the path we will actually pass to
+    yt-dlp. resolve() follows junctions and can conclude a data/ path is
+    outside, then the download still writes through the data/ path.
+    """
+
+    try:
+        root = os.path.normcase(os.path.abspath(str(storage.DATA_DIR)))
+        candidate = os.path.normcase(os.path.abspath(str(work_dir)))
+        return os.path.commonpath((root, candidate)) == root
+    except (OSError, ValueError):
+        return False
+
+
 def _acquire_audio(url: str, audio_target: Path, work_dir: str | Path | None) -> None:
     """下載影片並抽出音軌；影片本身絕不落在 data/ 底下。"""
 
     owns_work_dir = work_dir is None
+    if work_dir is not None and _work_dir_is_under_data(work_dir):
+        raise XVideoIngestFailedError(
+            "work_dir must not sit under data/; source video must never be written into the corpus tree."
+        )
     resolved_work_dir = Path(tempfile.mkdtemp(prefix="x-video-")) if work_dir is None else Path(work_dir)
     part_path = audio_target.with_suffix(audio_target.suffix + ".part")
     try:
@@ -383,10 +406,6 @@ def _load_yt_dlp():
     return video_acquire._load_yt_dlp(XVideoIngestDependencyError)
 
 
-def _load_av():
-    return video_acquire._load_av(XVideoIngestDependencyError)
-
-
 def _resolve_metadata(url: str) -> dict[str, Any]:
     """只取 metadata，不下載影片。這是 dry-run 得以成立的原因。"""
 
@@ -409,10 +428,6 @@ def _download_video(url: str, target_dir: Path) -> Path:
     )
 
 
-def _downloaded_path(client, info: dict[str, Any]) -> Path:
-    return video_acquire.downloaded_path(client, info)
-
-
 def _extract_audio(video_path: Path, audio_path: Path) -> None:
     """抽出 16 kHz 單聲道 PCM WAV，也就是 faster-whisper 要的格式。"""
 
@@ -422,10 +437,6 @@ def _extract_audio(video_path: Path, audio_path: Path) -> None:
         failed_error=XVideoIngestFailedError,
         dependency_error=XVideoIngestDependencyError,
     )
-
-
-def _write_resampled(wav, resampled) -> None:
-    video_acquire.write_resampled(wav, resampled)
 
 
 def _resolve_title(explicit: str | None, info: dict[str, Any], identity: XVideoIdentity) -> str:

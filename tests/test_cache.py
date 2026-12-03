@@ -220,6 +220,28 @@ def test_red_rebuild_cache_ignores_transient_artifact_siblings(monkeypatch, tmp_
     assert result.problems == []
 
 
+def test_rebuild_cache_records_non_numeric_mention_count_and_indexes_remaining_episodes(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP100", title="EP100 title")
+    bad_mentions = _write_mentions(monkeypatch, tmp_path, episode_ref="EP100", title="EP100 title")
+    payload = json.loads(bad_mentions.json_path.read_text(encoding="utf-8"))
+    payload["mentions"][0]["count"] = "many"
+    bad_mentions.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP200", title="EP200 title")
+    _write_mentions(monkeypatch, tmp_path, episode_ref="EP200", title="EP200 title")
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+    assert "EP200" in indexed_refs
+    assert result.skipped_episode_count == 1
+    assert result.indexed_episode_count == 1
+    assert any("mentions JSON" in problem for problem in result.problems)
+
+
 def test_rebuild_cache_does_not_fail_when_fts5_unavailable(monkeypatch, tmp_path):
     from corpus_ingest_core import cache
 

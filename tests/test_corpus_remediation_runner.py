@@ -796,6 +796,30 @@ def test_confirmed_run_report_json_and_markdown_are_written(monkeypatch, tmp_pat
     assert "not investment advice" in markdown.lower()
 
 
+def test_confirmed_run_with_writes_warns_that_persisted_state_and_cache_may_be_stale(monkeypatch, tmp_path):
+    from corpus_ingest_core.corpus_remediation_runner import run_corpus_remediation
+
+    calls: list[tuple[str, str, dict]] = []
+    _fake_plan_refresh(
+        monkeypatch,
+        tmp_path,
+        _plan_payload([{"episode_ref": "EP001", "artifact_family": "mentions"}]),
+    )
+    _install_successful_generators(monkeypatch, tmp_path, calls)
+
+    dry_run = run_corpus_remediation("gooaye", action_family="mentions")
+    confirmed = run_corpus_remediation("gooaye", confirm=True, action_family="mentions")
+
+    assert dry_run.warnings == []
+    assert confirmed.counts.executed_count == 1
+    messages = {(warning.scope, warning.message) for warning in confirmed.warnings}
+    assert messages == {
+        ("corpus", "Persisted corpus index and remediation plan may be stale; refresh them manually."),
+        ("cache", "SQLite cache may be stale; rebuild cache manually."),
+    }
+    assert confirmed.counts.warning_count == 2
+
+
 def test_confirmed_execution_calls_core_functions_directly_without_shelling_out(monkeypatch, tmp_path):
     from corpus_ingest_core.corpus_remediation_runner import run_corpus_remediation
 

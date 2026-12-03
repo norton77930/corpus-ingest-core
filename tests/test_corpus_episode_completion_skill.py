@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_PATH = ROOT / ".agents" / "skills" / "corpus-episode-completion" / "SKILL.md"
-EXPECTED_DESCRIPTION = 'Use for one approved podcast episode completion step.'
+EXPECTED_DESCRIPTION = "Use for one approved podcast episode completion step."
 
 
 def _skill_text() -> str:

@@ -47,7 +47,7 @@ def download_audio(podcast_id: str, episode_ref: str) -> AudioAsset:
             if target_path.exists():
                 return _asset_for_existing_file(episode, target_path, content_type=content_type)
 
-        _write_stream_to_file(response, target_path)
+        _write_stream_to_file(response, target_path, episode.audio_url)
         return AudioAsset(
             podcast_id=episode.podcast_id,
             episode_ref=episode.episode_ref,
@@ -70,16 +70,20 @@ def _open_stream(url: str):
         raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
 
-def _write_stream_to_file(response, target_path: Path) -> None:
+def _write_stream_to_file(response, target_path: Path, url: str) -> None:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     part_path = target_path.with_suffix(target_path.suffix + ".part")
     if part_path.exists():
         part_path.unlink()
 
-    with part_path.open("wb") as output:
-        for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-            if chunk:
-                output.write(chunk)
+    try:
+        with part_path.open("wb") as output:
+            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
+                if chunk:
+                    output.write(chunk)
+    except (requests.RequestException, OSError) as exc:
+        part_path.unlink(missing_ok=True)
+        raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
     part_path.replace(target_path)
 
@@ -113,7 +117,7 @@ def _extension_from_content_type(content_type: str | None) -> str:
 
 
 def _content_type(response) -> str | None:
-    return response.headers.get("Content-Type") or response.headers.get("content-type")
+    return response.headers.get("Content-Type")
 
 
 def _is_success(status_code: int) -> bool:

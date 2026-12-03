@@ -94,6 +94,10 @@ IGNORED_LOCAL_ONLY_PATHS = [
     # local-only LLM provider profiles (endpoints must not be committed)
     "config/llm_profiles.local.yaml",
     "config/anything.local.yaml",
+    # local agent-runtime scratch: provost runtime state and per-task
+    # acceptance files are per-session records, not repository content
+    ".provost/probe.txt",
+    ".claude/acceptance/probe.json",
     # raw LLM debug output
     "evals/research-llm-smoke/raw/output.llm-output.md",
     # pytest / local temp

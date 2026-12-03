@@ -226,7 +226,3 @@ def _validate_scoped_identity(identity: CanonicalTranscriptIdentity) -> None:
     current_sha256 = hashlib.sha256(raw).hexdigest()
     if current_sha256 != identity.json_sha256:
         raise CanonicalTranscriptResolutionError("canonical transcript changed during invocation")
-
-
-def _canonical_path(path: Path) -> str:
-    return path.resolve(strict=False).as_posix()

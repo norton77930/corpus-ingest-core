@@ -10,7 +10,6 @@ import pytest
 import yaml
 
 from tests.test_source_content_query import core, inspect, read, reason
-from tests.test_source_content_query import prepared as prepared
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"

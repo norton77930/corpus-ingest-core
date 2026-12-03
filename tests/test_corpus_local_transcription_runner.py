@@ -740,6 +740,32 @@ def test_dry_run_planned_writes_match_local_transcriber_output_paths(monkeypatch
     ]
 
 
+def test_confirmed_run_selected_count_keeps_rows_chosen_for_execution(monkeypatch, tmp_path):
+    import corpus_ingest_core.corpus_local_transcription_runner as runner
+    from corpus_ingest_core.corpus_local_transcription_runner import (
+        run_corpus_local_transcription,
+    )
+
+    audio = tmp_path / "audio" / "EP001.mp3"
+    audio.parent.mkdir(parents=True)
+    audio.write_bytes(b"audio")
+    _fake_plan_refresh(
+        monkeypatch,
+        tmp_path,
+        _plan_payload([_episode_payload("EP001", audio_path=str(audio))]),
+    )
+    monkeypatch.setattr(
+        runner,
+        "transcribe_episode",
+        lambda podcast_id, episode_ref, **kwargs: _transcript_asset(tmp_path, episode_ref=episode_ref),
+    )
+
+    result = run_corpus_local_transcription("gooaye", confirm=True, episode_ref="EP001")
+
+    assert result.counts.executed_count == 1
+    assert result.counts.selected_count == 1
+
+
 def test_confirmed_execution_passes_explicit_audio_path_and_force_false(monkeypatch, tmp_path):
     import corpus_ingest_core.corpus_local_transcription_runner as runner
     from corpus_ingest_core.corpus_local_transcription_runner import (

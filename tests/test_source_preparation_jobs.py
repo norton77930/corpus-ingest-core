@@ -1,21 +1,34 @@
 """Durable admission and read-only observation with owned stores."""
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 
 def plan(source="123456789", binding="a" * 64):
-    return dict(source_type="x-video", canonical_url=f"https://x.com/demo/status/{source}",
-                podcast_id="x-demo", episode_ref=source, title="Demo", plan_id=binding,
-                context_digest="b" * 64, status="action_available", stages=["downloading", "transcribing", "validating"],
-                reads=[], writes=[], reuses=[], artifact_state=[])
+    return dict(
+        source_type="x-video",
+        canonical_url=f"https://x.com/demo/status/{source}",
+        podcast_id="x-demo",
+        episode_ref=source,
+        title="Demo",
+        plan_id=binding,
+        context_digest="b" * 64,
+        status="action_available",
+        stages=["downloading", "transcribing", "validating"],
+        reads=[],
+        writes=[],
+        reuses=[],
+        artifact_state=[],
+    )
 
 
 def ledger():
     from corpus_ingest_core import source_preparation_jobs
+
     return source_preparation_jobs
 
 
@@ -27,25 +40,38 @@ def test_missing_store_is_observed_without_creation(tmp_data_dirs):
 
 
 def test_empty_initialization_reservation_coalesces_across_processes(tmp_data_dirs):
-    import os,subprocess,sys
+    import os
+    import subprocess
+    import sys
     from pathlib import Path
-    directory=tmp_data_dirs/"preparation-jobs"
+
+    directory = tmp_data_dirs / "preparation-jobs"
     directory.mkdir()
     # This is the exact O_EXCL reservation another first writer can observe.
-    (directory/"jobs.sqlite3").write_bytes(b"")
-    script=tmp_data_dirs/"owned_admission.py"
-    script.write_text("import json\nfrom corpus_ingest_core import source_preparation_jobs as j\np="+repr(plan())+"\njob,created=j.admit(p)\nprint(json.dumps(dict(job_id=job['job_id'],created=created)))\n",encoding="utf-8")
-    environment=os.environ.copy()
-    environment["CORPUS_INGEST_DATA_DIR"]=str(tmp_data_dirs)
-    environment["PYTHONPATH"]=str(Path(__file__).resolve().parents[1]/"src")
-    processes=[subprocess.Popen([sys.executable,str(script)],env=environment,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for _ in range(2)]
-    results=[]
+    (directory / "jobs.sqlite3").write_bytes(b"")
+    script = tmp_data_dirs / "owned_admission.py"
+    script.write_text(
+        "import json\nfrom corpus_ingest_core import source_preparation_jobs as j\np="
+        + repr(plan())
+        + "\njob,created=j.admit(p)\nprint(json.dumps(dict(job_id=job['job_id'],created=created)))\n",
+        encoding="utf-8",
+    )
+    environment = os.environ.copy()
+    environment["CORPUS_INGEST_DATA_DIR"] = str(tmp_data_dirs)
+    environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    processes = [
+        subprocess.Popen(
+            [sys.executable, str(script)], env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        for _ in range(2)
+    ]
+    results = []
     for process in processes:
-        stdout,stderr=process.communicate(timeout=20)
-        assert process.returncode==0,stderr
+        stdout, stderr = process.communicate(timeout=20)
+        assert process.returncode == 0, stderr
         results.append(json.loads(stdout))
-    assert len({r["job_id"] for r in results})==1
-    assert sum(r["created"] for r in results)==1
+    assert len({r["job_id"] for r in results}) == 1
+    assert sum(r["created"] for r in results) == 1
 
 
 def test_atomic_duplicate_admission_and_other_source_busy(tmp_data_dirs):
@@ -85,15 +111,15 @@ def test_store_directory_file_and_sidecar_are_refused(tmp_data_dirs):
 
 
 def test_readonly_status_refuses_noncanonical_wal_store(tmp_data_dirs):
-    jobs=ledger()
-    job,_=jobs.admit(plan())
-    path=tmp_data_dirs/"preparation-jobs/jobs.sqlite3"
+    jobs = ledger()
+    job, _ = jobs.admit(plan())
+    path = tmp_data_dirs / "preparation-jobs/jobs.sqlite3"
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]=="wal"
-    before={p.name:p.read_bytes() for p in path.parent.iterdir() if p.is_file()}
-    result=jobs.inspect(job["job_id"])
-    assert result["status"]=="attention_required" and result["reason"]=="store_unavailable"
-    assert {p.name:p.read_bytes() for p in path.parent.iterdir() if p.is_file()}==before
+        assert connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    before = {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()}
+    result = jobs.inspect(job["job_id"])
+    assert result["status"] == "attention_required" and result["reason"] == "store_unavailable"
+    assert {p.name: p.read_bytes() for p in path.parent.iterdir() if p.is_file()} == before
 
 
 def test_capacity_retains_history_without_purge(tmp_data_dirs, monkeypatch):
@@ -161,36 +187,39 @@ def test_injected_reparse_store_is_rejected(tmp_data_dirs, monkeypatch):
         jobs.load(job["job_id"])
 
 
-@pytest.mark.parametrize("mutation", [{"schema_version":True}, {"status":"transcript_ready","readiness_verified_at":"2026-10-01T00:00:00+00:00"}])
+@pytest.mark.parametrize(
+    "mutation",
+    [{"schema_version": True}, {"status": "transcript_ready", "readiness_verified_at": "2026-10-01T00:00:00+00:00"}],
+)
 def test_malformed_terminal_metadata_never_claims_ready(tmp_data_dirs, mutation):
-    jobs=ledger()
-    job,_=jobs.admit(plan())
+    jobs = ledger()
+    job, _ = jobs.admit(plan())
     job.update(mutation)
     with sqlite3.connect(tmp_data_dirs / "preparation-jobs/jobs.sqlite3") as connection:
-        connection.execute("UPDATE jobs SET payload=?",(json.dumps(job),))
-    with pytest.raises(jobs.PreparationError,match="store_unavailable"):
+        connection.execute("UPDATE jobs SET payload=?", (json.dumps(job),))
+    with pytest.raises(jobs.PreparationError, match="store_unavailable"):
         jobs.load(job["job_id"])
 
 
 def test_status_store_failure_is_bounded_attention_without_writes(tmp_data_dirs):
-    jobs=ledger()
-    directory=tmp_data_dirs / "preparation-jobs"
+    jobs = ledger()
+    directory = tmp_data_dirs / "preparation-jobs"
     directory.mkdir()
-    db=directory / "jobs.sqlite3"
+    db = directory / "jobs.sqlite3"
     db.write_bytes(b"not a database")
-    before=db.read_bytes()
-    status=jobs.inspect("a"*32)
-    assert status["status"]=="attention_required" and status["reason"]=="store_unavailable"
+    before = db.read_bytes()
+    status = jobs.inspect("a" * 32)
+    assert status["status"] == "attention_required" and status["reason"] == "store_unavailable"
     assert status["read_only"] and not status["network_access"]
-    assert db.read_bytes()==before
+    assert db.read_bytes() == before
 
 
-def test_clock_ambiguity_also_blocks_terminal_readiness(tmp_data_dirs,monkeypatch):
-    jobs=ledger()
-    job,_=jobs.admit(plan())
-    owned=jobs.claim(job["job_id"])
-    jobs.update(job["job_id"],owned["owner_token"],status="validating")
-    jobs.update(job["job_id"],owned["owner_token"],status="transcript_ready",release=True)
-    monkeypatch.setattr(jobs,"utc_now",lambda:datetime.fromisoformat(job["created_at"])-timedelta(seconds=1))
-    status=jobs.inspect(job["job_id"])
-    assert status["status"]=="attention_required" and not status["transcript_ready"]
+def test_clock_ambiguity_also_blocks_terminal_readiness(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    job, _ = jobs.admit(plan())
+    owned = jobs.claim(job["job_id"])
+    jobs.update(job["job_id"], owned["owner_token"], status="validating")
+    jobs.update(job["job_id"], owned["owner_token"], status="transcript_ready", release=True)
+    monkeypatch.setattr(jobs, "utc_now", lambda: datetime.fromisoformat(job["created_at"]) - timedelta(seconds=1))
+    status = jobs.inspect(job["job_id"])
+    assert status["status"] == "attention_required" and not status["transcript_ready"]

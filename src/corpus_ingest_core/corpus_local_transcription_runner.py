@@ -361,7 +361,7 @@ def _counts(
     warning_count = len(warnings) + sum(len(row.warnings) for row in rows)
     return CorpusLocalTranscriptionOutcomeCounts(
         row_count=len(rows),
-        selected_count=sum(row.outcome_status == "selected" for row in rows),
+        selected_count=sum(row.outcome_status in {"selected", "executed", "reused", "failed"} for row in rows),
         executed_count=sum(row.outcome_status == "executed" for row in rows),
         reused_count=sum(row.outcome_status == "reused" for row in rows),
         failed_count=sum(row.outcome_status == "failed" for row in rows),

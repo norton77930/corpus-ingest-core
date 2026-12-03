@@ -40,3 +40,6 @@ uv.lock
 # document is docs/agent-handoff.md.
 /HANDOFF-*-SESSION.md
 
+# Agent-runtime scratch: provost runtime state and per-task acceptance files.
+/.provost/
+/.claude/acceptance/

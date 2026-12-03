@@ -11,29 +11,25 @@ from typing import Any
 
 from . import study_guide_bundle
 from .errors import (
+    _STUDY_GUIDE_STATE_GENERIC,
+    _STUDY_GUIDE_STATE_MESSAGES,
     LLMProviderConfigError,
     PodcastIngestCoreError,
     StudyGuideBundleError,
     StudyGuideBundleStateError,
-    _STUDY_GUIDE_STATE_GENERIC,
-    _STUDY_GUIDE_STATE_MESSAGES,
 )
 from .mcp_runtime import mcp, tool_action_plan, tool_error, tool_success
 
 NOT_INVESTMENT_ADVICE = "Research framework only: no buy/sell/hold, target price, or guaranteed return."
 _BUNDLE_MESSAGE = _STUDY_GUIDE_STATE_GENERIC
 _LLM_MESSAGE = (
-    "Confirmed generation requires the exact API-cost acknowledgement "
-    "and a valid local provider configuration."
+    "Confirmed generation requires the exact API-cost acknowledgement and a valid local provider configuration."
 )
 _OPERATION_MESSAGE = (
-    "The requested study-guide operation could not be completed "
-    "with the supplied identifiers or local configuration."
+    "The requested study-guide operation could not be completed with the supplied identifiers or local configuration."
 )
 _UNKNOWN_MESSAGE = "Study-guide operation failed; inspect local state before retrying."
-_CACHE_RISK = (
-    "SQLite cache may be stale; rebuild cache manually. This workflow never rebuilds it automatically."
-)
+_CACHE_RISK = "SQLite cache may be stale; rebuild cache manually. This workflow never rebuilds it automatically."
 
 
 @mcp.tool()

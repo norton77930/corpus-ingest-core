@@ -122,11 +122,11 @@ def run() -> None:
     """以 FastMCP 預設 stdio transport 啟動 server。"""
 
     global ACTIVE_TRANSPORT
-    ACTIVE_TRANSPORT="stdio"
+    ACTIVE_TRANSPORT = "stdio"
     try:
         mcp.run()
     finally:
-        ACTIVE_TRANSPORT=None
+        ACTIVE_TRANSPORT = None
 
 
 def run_streamable_http(config: StreamableHttpConfig | None = None) -> None:
@@ -137,11 +137,11 @@ def run_streamable_http(config: StreamableHttpConfig | None = None) -> None:
     mcp.settings.port = resolved.port
     mcp.settings.streamable_http_path = resolved.path
     global ACTIVE_TRANSPORT
-    ACTIVE_TRANSPORT="streamable-http"
+    ACTIVE_TRANSPORT = "streamable-http"
     try:
         mcp.run(transport="streamable-http")
     finally:
-        ACTIVE_TRANSPORT=None
+        ACTIVE_TRANSPORT = None
 
 
 def _tool_call(operation: Callable[[], Any], warnings: list[str] | None = None) -> dict[str, Any]:

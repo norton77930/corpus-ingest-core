@@ -188,7 +188,7 @@ Mention 抽取遵循同樣的原則:它用 deterministic rules 掃描公司、ti
 
 ### Agent 介面
 
-目前 MCP 有 32 個工具。Tool28 `inspect_workflow_derivation_lineage` 可唯讀比對 05/06 與生成時的來源紀錄；舊檔案標為 untracked，不自動重生。詳見 [工具契約](docs/api.md#workflow-derivation-lineage-tool-28)。
+目前 MCP 有 35 個工具。Tool28 `inspect_workflow_derivation_lineage` 可唯讀比對 05/06 與生成時的來源紀錄；舊檔案標為 untracked，不自動重生。詳見 [工具契約](docs/api.md#workflow-derivation-lineage-tool-28)。
 
 MCP server 用單一 `FastMCP` instance 把同一組 core functions 提供給 AI agent:
 本機 client 走 stdio,另一條是只綁定 `127.0.0.1:8767/mcp` 的 Streamable HTTP。

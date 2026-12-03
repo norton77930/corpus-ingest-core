@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 import stat
 import sys
-from itertools import islice
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -42,10 +42,17 @@ def secure_read_bytes(root: Path, path: Path, *, max_bytes: int, require_single_
     return snapshot.raw if snapshot is not None else None
 
 
-def secure_snapshot(root: Path, path: Path, *, max_bytes: int, require_single_link: bool = False) -> SecureLocalSnapshot | None:
+def secure_snapshot(
+    root: Path, path: Path, *, max_bytes: int, require_single_link: bool = False
+) -> SecureLocalSnapshot | None:
     """Prove stable, regular, in-root bytes across pathname and handle races."""
 
-    if type(require_single_link) is not bool or isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+    if (
+        type(require_single_link) is not bool
+        or isinstance(max_bytes, bool)
+        or not isinstance(max_bytes, int)
+        or max_bytes < 0
+    ):
         return None
     checked_root = _checked_root(root)
     if checked_root is None:
@@ -57,8 +64,12 @@ def secure_snapshot(root: Path, path: Path, *, max_bytes: int, require_single_li
         before = candidate.lstat()
     except OSError:
         return None
-    if (_is_reparse(before) or not stat.S_ISREG(before.st_mode) or before.st_size > max_bytes
-        or (require_single_link and before.st_nlink != 1)):
+    if (
+        _is_reparse(before)
+        or not stat.S_ISREG(before.st_mode)
+        or before.st_size > max_bytes
+        or (require_single_link and before.st_nlink != 1)
+    ):
         return None
     identity = _identity(before)
     descriptor: int | None = None
@@ -93,7 +104,14 @@ def secure_snapshot(root: Path, path: Path, *, max_bytes: int, require_single_li
             or after_handle.st_size != opened.st_size
             or len(raw) != opened.st_size
             or len(raw) > max_bytes
-            or (require_single_link and (after_handle.st_nlink != 1 or _content_stamp(after_handle) != _content_stamp(opened) or after_handle.st_ctime_ns != opened.st_ctime_ns))
+            or (
+                require_single_link
+                and (
+                    after_handle.st_nlink != 1
+                    or _content_stamp(after_handle) != _content_stamp(opened)
+                    or after_handle.st_ctime_ns != opened.st_ctime_ns
+                )
+            )
         ):
             return None
     except OSError:
@@ -112,7 +130,14 @@ def secure_snapshot(root: Path, path: Path, *, max_bytes: int, require_single_li
         _is_reparse(after_path)
         or not stat.S_ISREG(after_path.st_mode)
         or _identity(after_path) != identity
-        or (require_single_link and (after_path.st_nlink != 1 or _content_stamp(after_path) != _content_stamp(before) or after_path.st_ctime_ns != before.st_ctime_ns))
+        or (
+            require_single_link
+            and (
+                after_path.st_nlink != 1
+                or _content_stamp(after_path) != _content_stamp(before)
+                or after_path.st_ctime_ns != before.st_ctime_ns
+            )
+        )
         or not _root_is_stable(checked_root)
         or not _safe_parent_chain(checked_root, candidate)
     ):

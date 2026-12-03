@@ -17,14 +17,15 @@ from typing import Any
 
 import yaml
 
-from . import storage, workflow_derivation_lineage as lineage
+from . import storage
+from . import workflow_derivation_lineage as lineage
+from .canonical_transcript import CanonicalTranscriptResolutionError, resolve_canonical_transcript_asset_paths
 from .config import load_podcast_profile
 from .errors import PodcastIngestCoreError, WorkflowDerivationError, WorkflowDerivationStateError
 from .llm_provider import create_provider, require_exact_api_cost_ack
 from .models import WorkflowDerivationResult
 from .report_safety import matched_investment_advice_guard
 from .run_report_io import write_part_staged_report_pair
-from .canonical_transcript import CanonicalTranscriptResolutionError, resolve_canonical_transcript_asset_paths
 from .secure_local_snapshot import secure_read_bytes
 from .semantic_summary_identity import canonical_semantic_summary_path_for_title
 from .study_guide_profiles import WORKFLOW_MARKERS
@@ -141,8 +142,13 @@ def run_workflow_derivation(
         }
         messages = _build_messages(lecture_text, allowed_tools)
         record = lineage.generation_record(
-            podcast_id, episode_ref, stem, "custom" if workflow_context else "default",
-            lecture_text, allowed_tools, messages,
+            podcast_id,
+            episode_ref,
+            stem,
+            "custom" if workflow_context else "default",
+            lecture_text,
+            allowed_tools,
+            messages,
         )
         llm = create_provider(
             provider,
@@ -184,12 +190,20 @@ LINEAGE_INVALID_IDENTITY_MESSAGE = "Invalid explicit episode identity."
 LINEAGE_QUERY_ERROR_MESSAGE = "Workflow derivation lineage could not be inspected safely."
 
 
-def _inspection_result(podcast_id: str, episode_ref: str, status: str, reason: str,
-                       changed_roles: list[str] | None = None) -> dict[str, Any]:
-    return {"podcast_id": podcast_id, "episode_ref": episode_ref, "status": status, "reason": reason,
-            "changed_roles": changed_roles or [], "scope": "workflow_derivation_inputs_outputs",
-            "read_only": True, "network_access": False,
-            "warnings": ["derivation_scope_only", "non_atomic_observation"]}
+def _inspection_result(
+    podcast_id: str, episode_ref: str, status: str, reason: str, changed_roles: list[str] | None = None
+) -> dict[str, Any]:
+    return {
+        "podcast_id": podcast_id,
+        "episode_ref": episode_ref,
+        "status": status,
+        "reason": reason,
+        "changed_roles": changed_roles or [],
+        "scope": "workflow_derivation_inputs_outputs",
+        "read_only": True,
+        "network_access": False,
+        "warnings": ["derivation_scope_only", "non_atomic_observation"],
+    }
 
 
 def inspect_workflow_derivation_lineage(podcast_id: str, episode_ref: str) -> dict[str, Any]:
@@ -217,8 +231,9 @@ def inspect_workflow_derivation_lineage(podcast_id: str, episode_ref: str) -> di
         paths = storage.workflow_derivation_paths_from_stem(podcast_id, stem)
         _require_bundle_entries(paths.bundle_dir)
         _require_no_recovery_remnants(paths.bundle_dir)
-        pair = [_require_optional_file(storage.STUDY_GUIDES_DIR, p)
-                for p in (paths.prompt_examples_path, paths.apply_path)]
+        pair = [
+            _require_optional_file(storage.STUDY_GUIDES_DIR, p) for p in (paths.prompt_examples_path, paths.apply_path)
+        ]
         receipt_path = paths.bundle_dir / lineage.RECEIPT_FILENAME
         has_receipt = _require_optional_file(storage.STUDY_GUIDES_DIR, receipt_path)
     except WorkflowDerivationStateError as exc:
@@ -242,8 +257,11 @@ def inspect_workflow_derivation_lineage(podcast_id: str, episode_ref: str) -> di
         return result("not_evaluated", "custom_context")
     lecture = storage.study_guide_bundle_paths_from_stem(podcast_id, stem)
     try:
-        text = {"03": _observe_lecture(lecture.summary_path), "04": _observe_lecture(lecture.notes_path),
-                "07": _observe_lecture(lecture.guide_path)}
+        text = {
+            "03": _observe_lecture(lecture.summary_path),
+            "04": _observe_lecture(lecture.notes_path),
+            "07": _observe_lecture(lecture.guide_path),
+        }
         tools = _load_context(DEFAULT_CONTEXT_PATH)
         observed_inputs = lineage.input_digests(text, tools)
         observed_request = lineage.canonical_digest(_build_messages(text, tools))
@@ -252,7 +270,7 @@ def inspect_workflow_derivation_lineage(podcast_id: str, episode_ref: str) -> di
     except (WorkflowDerivationError, UnicodeError):
         return result("blocked", "inputs_unavailable")
     output_digests = {}
-    for role, path in zip(lineage.OUTPUT_ROLES, (paths.prompt_examples_path, paths.apply_path)):
+    for role, path in zip(lineage.OUTPUT_ROLES, (paths.prompt_examples_path, paths.apply_path), strict=True):
         raw = secure_read_bytes(storage.STUDY_GUIDES_DIR, path, max_bytes=lineage.MAX_OUTPUT_BYTES)
         if raw is None:
             return result("blocked", "outputs_unavailable")
@@ -290,8 +308,11 @@ def _read_record(path: Path) -> dict[str, Any]:
 
 
 def _record_identity_matches(record: dict[str, Any], podcast_id: str, episode_ref: str, stem: str) -> bool:
-    return (record["podcast_id"] == podcast_id and record["episode_ref"] == episode_ref
-            and record["identity_stem_sha256"] == lineage.bytes_digest(stem.encode("utf-8")))
+    return (
+        record["podcast_id"] == podcast_id
+        and record["episode_ref"] == episode_ref
+        and record["identity_stem_sha256"] == lineage.bytes_digest(stem.encode("utf-8"))
+    )
 
 
 def _preflight_record(path: Path, podcast_id: str, episode_ref: str, stem: str) -> None:
@@ -371,9 +392,11 @@ def _require_report_paths(podcast_id: str, episode_ref: str) -> None:
 def _context_file(path: Path) -> Path:
     raw = str(path)
     windows = PureWindowsPath(raw)
-    if (".." in raw.replace(chr(92), "/").split("/")
-            or raw.startswith(("//", chr(92) * 2))
-            or (windows.drive and not windows.root)):
+    if (
+        ".." in raw.replace(chr(92), "/").split("/")
+        or raw.startswith(("//", chr(92) * 2))
+        or (windows.drive and not windows.root)
+    ):
         raise WorkflowDerivationStateError("unsafe_path")
     absolute = Path(os.path.abspath(path))
     if not _require_optional_file(Path(absolute.anchor), absolute):
@@ -389,10 +412,15 @@ def _require_no_recovery_remnants(dest: Path) -> None:
 
 
 def _require_explicit_identity(podcast_id: object, episode_ref: object) -> None:
-    if (not isinstance(podcast_id, str) or not podcast_id or podcast_id != podcast_id.strip()
-            or not isinstance(episode_ref, str) or episode_ref != episode_ref.strip()
-            or episode_ref.casefold() in {"latest", "next"}
-            or not storage.is_safe_episode_ref(episode_ref)):
+    if (
+        not isinstance(podcast_id, str)
+        or not podcast_id
+        or podcast_id != podcast_id.strip()
+        or not isinstance(episode_ref, str)
+        or episode_ref != episode_ref.strip()
+        or episode_ref.casefold() in {"latest", "next"}
+        or not storage.is_safe_episode_ref(episode_ref)
+    ):
         raise WorkflowDerivationStateError("invalid_identity")
     try:
         storage.study_guide_bundle_paths(podcast_id, episode_ref, "title")
@@ -426,9 +454,13 @@ def _resolve_source_path(podcast_id: str, episode_ref: str) -> Path | None:
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeError, ValueError) as exc:
         raise WorkflowDerivationStateError("invalid_identity") from exc
-    if (not isinstance(payload, dict) or payload.get("podcast_id") != podcast_id
-            or payload.get("episode_ref") != episode_ref
-            or not isinstance(payload.get("title"), str) or not payload["title"].strip()):
+    if (
+        not isinstance(payload, dict)
+        or payload.get("podcast_id") != podcast_id
+        or payload.get("episode_ref") != episode_ref
+        or not isinstance(payload.get("title"), str)
+        or not payload["title"].strip()
+    ):
         raise WorkflowDerivationStateError("invalid_identity")
     return canonical_semantic_summary_path_for_title(podcast_id, episode_ref, payload["title"])
 
@@ -599,8 +631,7 @@ def _cleanup_committed_backup(old: Path) -> None:
         raise WorkflowDerivationStateError("published_cleanup_failed") from exc
 
 
-def _atomic_write_pair(paths: storage.WorkflowDerivationPaths, bodies: dict[str, str],
-                       record: dict[str, Any]) -> None:
+def _atomic_write_pair(paths: storage.WorkflowDerivationPaths, bodies: dict[str, str], record: dict[str, Any]) -> None:
     """Replace 05/06 and its owned lineage receipt in one directory publication.
 
     Writers are externally serialized. The second rename is the commit point;
@@ -634,7 +665,7 @@ def _atomic_write_pair(paths: storage.WorkflowDerivationPaths, bodies: dict[str,
         for name, content in mapping.items():
             (part / name).write_text(content, encoding="utf-8")
         outputs = {}
-        for role, name in zip(lineage.OUTPUT_ROLES, (PROMPT_EXAMPLES_FILENAME, APPLY_FILENAME)):
+        for role, name in zip(lineage.OUTPUT_ROLES, (PROMPT_EXAMPLES_FILENAME, APPLY_FILENAME), strict=True):
             raw = secure_read_bytes(storage.STUDY_GUIDES_DIR, part / name, max_bytes=lineage.MAX_OUTPUT_BYTES)
             if raw is None:
                 raise WorkflowDerivationStateError("publish_failed")

@@ -48,26 +48,20 @@ class StudyGuideBundleError(PodcastIngestCoreError):
 
 _STUDY_GUIDE_STATE_MESSAGES = {
     "invalid_identity": (
-        "An explicit configured podcast and canonical episode reference are required; "
-        "latest/next are unsupported."
+        "An explicit configured podcast and canonical episode reference are required; latest/next are unsupported."
     ),
-    "unsafe_path": (
-        "A study-guide source or destination path is unsafe or unreadable; publication is refused."
-    ),
+    "unsafe_path": ("A study-guide source or destination path is unsafe or unreadable; publication is refused."),
     "recovery_required": (
         "Existing study-guide or derivation staging/backup entries require operator review; "
         "no automatic recovery was attempted."
     ),
     "derivation_conflict": (
-        "Existing workflow derivations prevent regenerating their lecture; "
-        "force does not override this protection."
+        "Existing workflow derivations prevent regenerating their lecture; force does not override this protection."
     ),
     "publish_failed": (
         "Study-guide publication failed before commit; the previous public bundle is unchanged or restored."
     ),
-    "rollback_failed": (
-        "Publication and rollback failed; preserved backup/staging requires operator recovery."
-    ),
+    "rollback_failed": ("Publication and rollback failed; preserved backup/staging requires operator recovery."),
     "published_cleanup_failed": (
         "The complete study-guide bundle was published, but cleanup failed; "
         "review retained recovery entries before another operation."
@@ -77,8 +71,7 @@ _STUDY_GUIDE_STATE_MESSAGES = {
         "do not automatically regenerate."
     ),
     "reused_report_failed": (
-        "The existing bundle was reused, but its run report could not be completed; "
-        "do not automatically regenerate."
+        "The existing bundle was reused, but its run report could not be completed; do not automatically regenerate."
     ),
 }
 _STUDY_GUIDE_STATE_GENERIC = (
@@ -101,24 +94,20 @@ class WorkflowDerivationError(PodcastIngestCoreError):
 
 _WORKFLOW_DERIVATION_STATE_MESSAGES = {
     "invalid_identity": (
-        "An explicit configured podcast and canonical episode reference are required; latest/next "
-        "are unsupported."
+        "An explicit configured podcast and canonical episode reference are required; latest/next are unsupported."
     ),
     "unsafe_path": (
-        "A workflow-derivation source or destination path is unsafe or unreadable; publication is "
-        "refused."
+        "A workflow-derivation source or destination path is unsafe or unreadable; publication is refused."
     ),
     "recovery_required": (
         "Existing study-guide or derivation staging/backup entries require operator review; no "
         "automatic recovery was attempted."
     ),
     "publish_failed": (
-        "Workflow-derivation publication failed before commit; the previous public bundle is "
-        "unchanged or restored."
+        "Workflow-derivation publication failed before commit; the previous public bundle is unchanged or restored."
     ),
     "rollback_failed": (
-        "Workflow-derivation publication and rollback failed; preserved backup/staging requires "
-        "operator recovery."
+        "Workflow-derivation publication and rollback failed; preserved backup/staging requires operator recovery."
     ),
     "published_cleanup_failed": (
         "The complete workflow-derivation pair was published, but cleanup failed; review retained "

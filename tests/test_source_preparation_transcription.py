@@ -1,13 +1,14 @@
 """Approval, history and worker evidence for configured transcription."""
+
 import json
 import sqlite3
 from types import SimpleNamespace
 
 import pytest
 
-from tests.test_source_preparation import configured_source, transcript, URL, YT_URL, core
-from tests.test_source_preparation_worker import fake_media, submit, worker
+from tests.test_source_preparation import URL, YT_URL, core, transcript
 from tests.test_source_preparation_jobs import plan as legacy_plan
+from tests.test_source_preparation_worker import fake_media, submit, worker
 
 DEFAULT = dict(model="tiny", device="cpu", compute_type="int8", vad_filter=True)
 MEDIUM = dict(model="medium", device="cpu", compute_type="float32", vad_filter=True)
@@ -15,10 +16,13 @@ MEDIUM = dict(model="medium", device="cpu", compute_type="float32", vad_filter=T
 
 def configure(root, **options):
     import yaml
+
     path = root / "profiles.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for profile in data["podcasts"].values():
-        profile["preparation_transcription"] = {k: options.get(k, MEDIUM[k]) for k in ("model", "device", "compute_type")}
+        profile["preparation_transcription"] = {
+            k: options.get(k, MEDIUM[k]) for k in ("model", "device", "compute_type")
+        }
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
 
@@ -44,6 +48,7 @@ def test_invalid_settings_are_finite_and_do_not_admit(configured_source):
 
 def test_cuda_observation_blocks_without_model_loading_or_writes(configured_source, monkeypatch):
     from corpus_ingest_core import preparation_transcription as settings
+
     configure(configured_source, device="cuda", compute_type="float16")
     monkeypatch.setattr(settings.importlib, "import_module", lambda _: SimpleNamespace(get_cuda_device_count=lambda: 0))
     before = snapshot(configured_source)
@@ -52,11 +57,16 @@ def test_cuda_observation_blocks_without_model_loading_or_writes(configured_sour
     assert result["plan_id"] is None and snapshot(configured_source) == before
 
 
-@pytest.mark.parametrize("metadata,title", [(None,"Demo"),(DEFAULT,"Old title"),(MEDIUM,"Demo")])
-def test_existing_transcript_uses_recorded_selected_metadata_without_gpu_probe(configured_source, monkeypatch, metadata, title):
+@pytest.mark.parametrize("metadata,title", [(None, "Demo"), (DEFAULT, "Old title"), (MEDIUM, "Demo")])
+def test_existing_transcript_uses_recorded_selected_metadata_without_gpu_probe(
+    configured_source, monkeypatch, metadata, title
+):
     from corpus_ingest_core import preparation_transcription as settings
+
     configure(configured_source, device="cuda", compute_type="float16")
-    monkeypatch.setattr(settings, "runtime_available", lambda _: pytest.fail("ready transcript must not probe hardware"))
+    monkeypatch.setattr(
+        settings, "runtime_available", lambda _: pytest.fail("ready transcript must not probe hardware")
+    )
     paths = transcript(title=title)
     if metadata:
         payload = json.loads(paths.json_path.read_text())
@@ -64,14 +74,19 @@ def test_existing_transcript_uses_recorded_selected_metadata_without_gpu_probe(c
     before = snapshot(configured_source)
     result = core().prepare_learning_source(URL)
     assert result["transcript_ready"] and result["plan_id"] is None and result["actual_transcription"] == metadata
-    assert ("existing_transcription_unknown" if metadata is None else "existing_transcription_differs") in result["warnings"]
+    assert ("existing_transcription_unknown" if metadata is None else "existing_transcription_differs") in result[
+        "warnings"
+    ]
     assert snapshot(configured_source) == before
 
 
-@pytest.mark.parametrize("options", [dict(model="base"),dict(device="cuda",compute_type="int8"),dict(compute_type="float32")])
-@pytest.mark.parametrize("admitted", [False,True])
+@pytest.mark.parametrize(
+    "options", [dict(model="base"), dict(device="cuda", compute_type="int8"), dict(compute_type="float32")]
+)
+@pytest.mark.parametrize("admitted", [False, True])
 def test_settings_drift_invalidates_confirm_and_active_reuse(configured_source, monkeypatch, options, admitted):
     from corpus_ingest_core import preparation_transcription as settings
+
     monkeypatch.setattr(settings, "runtime_available", lambda _: True)
     source = core()
     launches = []
@@ -88,6 +103,7 @@ def test_settings_drift_invalidates_confirm_and_active_reuse(configured_source, 
 
 def test_new_job_persists_settings_and_readonly_status(configured_source, monkeypatch):
     from corpus_ingest_core import source_preparation_jobs as jobs
+
     configure(configured_source)
     accepted = submit(monkeypatch)
     job = jobs.load(accepted["job_id"])
@@ -100,20 +116,23 @@ def test_new_job_persists_settings_and_readonly_status(configured_source, monkey
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
 
 
-@pytest.mark.parametrize("url,module_name", [(URL,"x_video_ingest"),(YT_URL,"youtube_video_ingest")])
+@pytest.mark.parametrize("url,module_name", [(URL, "x_video_ingest"), (YT_URL, "youtube_video_ingest")])
 def test_both_workers_forward_persisted_settings_and_record_actual(configured_source, monkeypatch, url, module_name):
     from corpus_ingest_core import source_preparation_jobs as jobs
+
     configure(configured_source)
     module = __import__("corpus_ingest_core." + module_name, fromlist=[module_name])
     accepted = submit(monkeypatch, url)
     calls = fake_media(monkeypatch, module)
     recorded = []
+
     def transcribe(podcast_id, episode_ref, **options):
-        recorded.append({k: options[k] for k in ("model","device","compute_type","vad_filter")})
+        recorded.append({k: options[k] for k in ("model", "device", "compute_type", "vad_filter")})
         paths = transcript(podcast_id=podcast_id, episode_ref=episode_ref, title=options["title"])
         payload = json.loads(paths.json_path.read_text())
         paths.json_path.write_text(json.dumps({**payload, **recorded[-1]}))
         return SimpleNamespace(json_path=paths.json_path)
+
     monkeypatch.setattr(module, "transcribe_episode", transcribe)
     assert worker().run_worker(accepted["job_id"]) == 0
     assert recorded == [MEDIUM] and calls == ["download"]
@@ -123,19 +142,23 @@ def test_both_workers_forward_persisted_settings_and_record_actual(configured_so
 
 @pytest.mark.parametrize("defect", ["model", "device", "compute_type", "vad_filter", "missing"])
 def test_worker_cannot_claim_ready_for_wrong_or_unknown_actual_settings(configured_source, monkeypatch, defect):
-    from corpus_ingest_core import x_video_ingest, source_preparation_jobs as jobs
+    from corpus_ingest_core import source_preparation_jobs as jobs
+    from corpus_ingest_core import x_video_ingest
+
     configure(configured_source)
     accepted = submit(monkeypatch)
     fake_media(monkeypatch, x_video_ingest)
+
     def transcribe(podcast_id, episode_ref, **options):
         paths = transcript(podcast_id=podcast_id, episode_ref=episode_ref, title=options["title"])
         metadata = dict(MEDIUM)
         if defect == "missing":
             metadata = {}
         else:
-            metadata[defect] = {"model":"tiny", "device":"cuda", "compute_type":"int8", "vad_filter":False}[defect]
+            metadata[defect] = {"model": "tiny", "device": "cuda", "compute_type": "int8", "vad_filter": False}[defect]
         paths.json_path.write_text(json.dumps({**json.loads(paths.json_path.read_text()), **metadata}))
         return SimpleNamespace(json_path=paths.json_path)
+
     monkeypatch.setattr(x_video_ingest, "transcribe_episode", transcribe)
     assert worker().run_worker(accepted["job_id"]) == 1
     result = jobs.inspect(accepted["job_id"])
@@ -144,12 +167,21 @@ def test_worker_cannot_claim_ready_for_wrong_or_unknown_actual_settings(configur
 
 
 def test_worker_hardware_loss_refuses_before_media(configured_source, monkeypatch):
-    from corpus_ingest_core import preparation_transcription as settings, x_video_ingest, source_preparation_jobs as jobs
+    from corpus_ingest_core import (
+        preparation_transcription as settings,
+    )
+    from corpus_ingest_core import (
+        source_preparation_jobs as jobs,
+    )
+    from corpus_ingest_core import (
+        x_video_ingest,
+    )
+
     configure(configured_source, device="cuda", compute_type="float16")
-    monkeypatch.setattr(settings,"runtime_available",lambda _: True)
+    monkeypatch.setattr(settings, "runtime_available", lambda _: True)
     accepted = submit(monkeypatch)
-    monkeypatch.setattr(settings,"runtime_available",lambda _: False)
-    calls = fake_media(monkeypatch,x_video_ingest)
+    monkeypatch.setattr(settings, "runtime_available", lambda _: False)
+    calls = fake_media(monkeypatch, x_video_ingest)
     assert worker().run_worker(accepted["job_id"]) == 1
     assert calls == [] and jobs.active_job() is None
     assert jobs.inspect(accepted["job_id"])["reason"] == "transcription_runtime_unavailable"
@@ -157,6 +189,7 @@ def test_worker_hardware_loss_refuses_before_media(configured_source, monkeypatc
 
 def test_legacy_inspection_keeps_unknown_metadata_and_original_bytes(tmp_data_dirs):
     from corpus_ingest_core import source_preparation_jobs as jobs
+
     job, _ = jobs.admit(legacy_plan())
     before = snapshot(tmp_data_dirs)
     result = jobs.inspect(job["job_id"])
@@ -167,6 +200,7 @@ def test_legacy_inspection_keeps_unknown_metadata_and_original_bytes(tmp_data_di
 @pytest.mark.parametrize("defect", ["tuple", "valid_tuple_mutation", "actual", "version"])
 def test_v2_corruption_is_unavailable_and_not_repaired(configured_source, monkeypatch, defect):
     from corpus_ingest_core import source_preparation_jobs as jobs
+
     accepted = submit(monkeypatch)
     path = configured_source / "preparation-jobs/jobs.sqlite3"
     with sqlite3.connect(path) as db:
@@ -185,20 +219,33 @@ def test_v2_corruption_is_unavailable_and_not_repaired(configured_source, monkey
     assert snapshot(configured_source) == before
 
 
-@pytest.mark.parametrize("options", [dict(model="base"),dict(device="cuda",compute_type="int8"),dict(compute_type="float32")])
+@pytest.mark.parametrize(
+    "options", [dict(model="base"), dict(device="cuda", compute_type="int8"), dict(compute_type="float32")]
+)
 def test_worker_settings_drift_after_admission_has_no_media(configured_source, monkeypatch, options):
-    from corpus_ingest_core import preparation_transcription as settings, x_video_ingest, source_preparation_jobs as jobs
-    monkeypatch.setattr(settings,"runtime_available",lambda _: True)
+    from corpus_ingest_core import (
+        preparation_transcription as settings,
+    )
+    from corpus_ingest_core import (
+        source_preparation_jobs as jobs,
+    )
+    from corpus_ingest_core import (
+        x_video_ingest,
+    )
+
+    monkeypatch.setattr(settings, "runtime_available", lambda _: True)
     accepted = submit(monkeypatch)
     configure(configured_source, **{**DEFAULT, **options})
-    calls = fake_media(monkeypatch,x_video_ingest)
+    calls = fake_media(monkeypatch, x_video_ingest)
     assert worker().run_worker(accepted["job_id"]) == 1 and calls == []
     assert jobs.inspect(accepted["job_id"])["reason"] == "plan_changed"
 
 
 @pytest.mark.parametrize("configured", [False, True])
 def test_legacy_queued_worker_is_allowed_only_without_new_mapping(configured_source, monkeypatch, configured):
-    from corpus_ingest_core import source_preparation_jobs as jobs, x_video_ingest
+    from corpus_ingest_core import source_preparation_jobs as jobs
+    from corpus_ingest_core import x_video_ingest
+
     source = core()
     old = source._preview(URL, legacy=True)
     old.pop("transcription")
@@ -215,14 +262,18 @@ def test_legacy_queued_worker_is_allowed_only_without_new_mapping(configured_sou
 
 
 def test_model_load_failure_retains_failure_without_downgrade_or_retry(configured_source, monkeypatch):
-    from corpus_ingest_core import source_preparation_jobs as jobs, x_video_ingest
+    from corpus_ingest_core import source_preparation_jobs as jobs
+    from corpus_ingest_core import x_video_ingest
+
     configure(configured_source)
     job = submit(monkeypatch)
     fake_media(monkeypatch, x_video_ingest)
     calls = []
+
     def refused(*args, **options):
         calls.append({k: options[k] for k in ("model", "device", "compute_type", "vad_filter")})
         raise RuntimeError("private GPU diagnostic")
+
     monkeypatch.setattr(x_video_ingest, "transcribe_episode", refused)
     assert worker().run_worker(job["job_id"]) == 1 and calls == [MEDIUM]
     result = jobs.inspect(job["job_id"])
@@ -232,6 +283,7 @@ def test_model_load_failure_retains_failure_without_downgrade_or_retry(configure
 
 def test_ready_old_title_transcript_and_retained_audio_stay_reusable(configured_source):
     from corpus_ingest_core import storage
+
     configure(configured_source)
     paths = transcript(title="Old title")
     paths.json_path.write_text(json.dumps({**json.loads(paths.json_path.read_text()), **DEFAULT}))

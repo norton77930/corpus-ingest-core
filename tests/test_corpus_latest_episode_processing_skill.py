@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_PATH = ROOT / ".agents" / "skills" / "corpus-latest-episode-processing" / "SKILL.md"
-EXPECTED_DESCRIPTION = 'Use to run one latest episode workflow once after approval.'
+EXPECTED_DESCRIPTION = "Use to run one latest episode workflow once after approval."
 
 
 def _skill_text() -> str:

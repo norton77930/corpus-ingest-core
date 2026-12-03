@@ -1,10 +1,12 @@
 """Thin fixed one-job process entry; admitted job metadata is the authority."""
-from __future__ import annotations
-import argparse
-from pathlib import Path
-import sys
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "src"))
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from corpus_ingest_core.source_preparation_worker import run_worker
 
 

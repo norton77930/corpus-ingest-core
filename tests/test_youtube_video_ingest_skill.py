@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_PATH = ROOT / ".agents" / "skills" / "youtube-video-ingest" / "SKILL.md"
-EXPECTED_DESCRIPTION = 'Use to preview/ingest one YouTube video after approval.'
+EXPECTED_DESCRIPTION = "Use to preview/ingest one YouTube video after approval."
 
 
 def _skill_text() -> str:

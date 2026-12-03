@@ -1447,6 +1447,7 @@ class WorkflowDerivationResult:
 
     metadata_writes: list[str] = field(default_factory=list)
 
+
 @dataclass(frozen=True)
 class StudyGuideBundleResult:
     """Dry-run plan or confirmed study-guide bundle result."""
