@@ -25,6 +25,10 @@ def _archive(args: argparse.Namespace) -> dict:
     return recovery.archive(confirm=args.confirm)
 
 
+def _unblock(args: argparse.Namespace) -> dict:
+    return recovery.unblock(args.job_id, confirm=args.confirm)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Operator recovery of source preparation jobs. Previews and writes nothing unless --confirm."
@@ -47,6 +51,12 @@ def main(argv: list[str] | None = None) -> int:
     archive = commands.add_parser("archive", help="Move finished jobs out of a full store into an archive file")
     archive.add_argument("--confirm", action="store_true", help="Actually write the archive and remove those rows")
     archive.set_defaults(handler=_archive)
+    unblock = commands.add_parser(
+        "unblock", help="Let a new preparation of a source whose last job failed and freed its slot (SPEC062)"
+    )
+    unblock.add_argument("job_id")
+    unblock.add_argument("--confirm", action="store_true", help="Actually record operator_released for this job")
+    unblock.set_defaults(handler=_unblock)
     args = parser.parse_args(argv)
 
     result = args.handler(args)
