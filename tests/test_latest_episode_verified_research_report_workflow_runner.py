@@ -1019,6 +1019,8 @@ def test_publish_race_onto_different_destination_fails_closed(monkeypatch, tmp_p
     assert isinstance(result, VerifiedResearchReportInputError)
     assert "conflicts after publish race" in str(result)
     assert not list(paths.bundle_dir.parent.glob(".stage-*"))
+    assert [path.name for path in paths.bundle_dir.iterdir()] == ["report.json"]
+    assert (paths.bundle_dir / "report.json").read_bytes() == b"conflict"
 
 
 def test_publish_refusal_without_destination_reports_publish_failed(monkeypatch, tmp_path):
@@ -1039,6 +1041,34 @@ def test_publish_refusal_without_destination_reports_publish_failed(monkeypatch,
     monkeypatch.setattr(Path, "replace", refuse_replace)
 
     with pytest.raises(VerifiedResearchReportInputError, match="publish failed: OSError"):
+        publish_verified_research_report_bundle(assembly)
+    assert not paths.bundle_dir.exists()
+    assert not list(paths.bundle_dir.parent.glob(".stage-*"))
+
+
+def test_publish_winerror_5_refusal_without_destination_reports_publish_failed(monkeypatch, tmp_path):
+    import errno
+
+    from corpus_ingest_core import path_rename_retry, storage
+    from corpus_ingest_core.verified_research_report import (
+        VerifiedResearchReportInputError,
+        assemble_verified_research_report,
+        publish_verified_research_report_bundle,
+    )
+
+    _write_completed_artifacts(monkeypatch, tmp_path)
+    assembly = assemble_verified_research_report("gooaye", "EP700", stock_query=None)
+    paths = storage.latest_episode_verified_research_report_paths("gooaye", "EP700", assembly.source_digest)
+    monkeypatch.setattr(path_rename_retry, "MAX_WAIT_SECONDS", 0.05)
+
+    def refuse_replace(self, target):
+        error = PermissionError(errno.EACCES, "Access is denied")
+        error.winerror = 5  # type: ignore[attr-defined]
+        raise error
+
+    monkeypatch.setattr(Path, "replace", refuse_replace)
+
+    with pytest.raises(VerifiedResearchReportInputError, match="publish failed: PermissionError"):
         publish_verified_research_report_bundle(assembly)
     assert not paths.bundle_dir.exists()
     assert not list(paths.bundle_dir.parent.glob(".stage-*"))

@@ -179,6 +179,96 @@ def test_download_audio_wraps_final_replace_failure_and_removes_part(monkeypatch
     assert [path for path in audio_dir.rglob("*") if path.is_file()] == []
 
 
+def _refuse_part_unlink(monkeypatch):
+    from pathlib import Path
+
+    real_unlink = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        if self.name.endswith(".part"):
+            raise PermissionError("part file locked")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+
+
+def test_download_audio_wraps_failure_to_remove_a_stale_part_before_download(monkeypatch, tmp_path):
+    from corpus_ingest_core import downloader
+    from corpus_ingest_core.errors import DownloadFailedError
+    from corpus_ingest_core.storage import audio_asset_path
+
+    _use_tmp_audio_dir(monkeypatch, tmp_path)
+    episode = _episode()
+    target = audio_asset_path("gooaye", "EP672", episode.title, ".mp3")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stale_part = target.with_suffix(".mp3.part")
+    stale_part.write_bytes(b"stale")
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: episode)
+    monkeypatch.setattr(
+        downloader.requests,
+        "get",
+        lambda *_args, **_kwargs: FakeResponse(headers={"Content-Type": "audio/mpeg"}),
+    )
+    _refuse_part_unlink(monkeypatch)
+
+    with pytest.raises(DownloadFailedError, match="part file locked"):
+        downloader.download_audio("gooaye", "EP672")
+
+    assert stale_part.read_bytes() == b"stale"
+    assert not target.exists()
+
+
+def test_download_audio_keeps_the_stream_failure_when_part_cleanup_fails(monkeypatch, tmp_path):
+    from corpus_ingest_core import downloader
+    from corpus_ingest_core.errors import DownloadFailedError
+
+    _use_tmp_audio_dir(monkeypatch, tmp_path)
+    response = FakeResponse(headers={"Content-Type": "audio/mpeg"})
+
+    def broken_iter_content(chunk_size=1024 * 1024):
+        yield b"partial"
+        raise requests.ConnectionError("connection reset")
+
+    response.iter_content = broken_iter_content
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: _episode())
+    monkeypatch.setattr(downloader.requests, "get", lambda *_args, **_kwargs: response)
+    _refuse_part_unlink(monkeypatch)
+
+    with pytest.raises(DownloadFailedError) as raised:
+        downloader.download_audio("gooaye", "EP672")
+
+    assert "connection reset" in str(raised.value)
+    assert "part file locked" not in str(raised.value)
+    assert response.closed is True
+
+
+def test_download_audio_keeps_the_replace_failure_when_part_cleanup_fails(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from corpus_ingest_core import downloader
+    from corpus_ingest_core.errors import DownloadFailedError
+
+    _use_tmp_audio_dir(monkeypatch, tmp_path)
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: _episode())
+    monkeypatch.setattr(
+        downloader.requests,
+        "get",
+        lambda *_args, **_kwargs: FakeResponse(headers={"Content-Type": "audio/mpeg"}),
+    )
+
+    def refuse_replace(self, target):
+        raise OSError("boom")
+
+    monkeypatch.setattr(Path, "replace", refuse_replace)
+    _refuse_part_unlink(monkeypatch)
+
+    with pytest.raises(DownloadFailedError) as raised:
+        downloader.download_audio("gooaye", "EP672")
+
+    assert "boom" in str(raised.value)
+    assert "part file locked" not in str(raised.value)
+
+
 def test_audio_filename_removes_windows_illegal_characters(monkeypatch, tmp_path):
     from corpus_ingest_core import downloader
 

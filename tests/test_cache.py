@@ -272,6 +272,47 @@ def test_rebuild_cache_resolves_seeded_ref_ending_in_underscore(monkeypatch, tmp
     assert result.skipped_episode_count == 0
 
 
+def test_rebuild_cache_resolves_seeded_ref_with_internal_double_underscore(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_seed(monkeypatch, tmp_path, episode_ref="ab__cdefghi", title="Title")
+    transcript = _write_transcript(monkeypatch, tmp_path, episode_ref="ab__cdefghi", title="Title")
+    assert transcript.json_path.name == "ab__cdefghi__Title.json"
+    assert transcript.text_path.name == "ab__cdefghi__Title.txt"
+    assert transcript.srt_path.name == "ab__cdefghi__Title.srt"
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+    assert indexed_refs == {"ab__cdefghi"}
+    assert "ab" not in indexed_refs
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 0
+
+
+def test_rebuild_cache_ignores_artifact_with_unsafe_episode_ref_and_warns(monkeypatch, tmp_path):
+    from corpus_ingest_core import storage
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_transcript(monkeypatch, tmp_path)
+    stray = storage.SUMMARIES_DIR / "gooaye" / "my notes__x.md"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_text("stray", encoding="utf-8")
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+    assert indexed_refs == {"EP672"}
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 0
+    assert result.problems == []
+    assert "ignored artifact with an unsafe episode ref: gooaye/my notes__x.md" in result.warnings
+
+
 def test_rebuild_cache_skips_ambiguous_transcript_and_indexes_the_rest(monkeypatch, tmp_path):
     from corpus_ingest_core import storage
     from corpus_ingest_core.cache import rebuild_cache

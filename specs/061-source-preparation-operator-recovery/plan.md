@@ -1,6 +1,6 @@
 # Implementation Plan: Source preparation operator recovery
 
-Branch: spec-061-preparation-job-operator-release | Date: 2026-12-04 | Spec: [spec.md](spec.md) | Status: Approved; implementation in progress
+Branch: spec-061-preparation-job-operator-release | Date: 2026-12-04 | Spec: [spec.md](spec.md) | Status: Approved; implemented and merged; local verification complete
 
 ## Summary
 

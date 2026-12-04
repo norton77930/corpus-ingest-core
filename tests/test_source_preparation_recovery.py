@@ -1235,3 +1235,24 @@ def test_cli_unblock_keeps_non_ascii_unescaped_on_a_stream_that_can_encode_it(co
     printed = written.decode("utf-8")
     assert name in printed and r"\u" not in printed
     assert json.loads(printed)["leftover_partial_files"] == [name]
+
+
+def _print_result_on_stream(monkeypatch, encoding, result):
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", stream)
+    _cli()._print_result(result)
+    stream.flush()
+    return raw.getvalue().decode(encoding)
+
+
+def test_print_result_escapes_non_ascii_on_a_cp1252_stream(monkeypatch):
+    printed = _print_result_on_stream(monkeypatch, "cp1252", {"name": "\u5b57"})
+    assert r"\u5b57" in printed and "\u5b57" not in printed
+    assert json.loads(printed) == {"name": "\u5b57"}
+
+
+def test_print_result_keeps_non_ascii_on_a_utf8_stream(monkeypatch):
+    printed = _print_result_on_stream(monkeypatch, "utf-8", {"name": "\u5b57"})
+    assert "\u5b57" in printed and r"\u" not in printed
+    assert json.loads(printed) == {"name": "\u5b57"}
