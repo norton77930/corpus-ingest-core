@@ -423,17 +423,18 @@ def blocks_readmission(job: dict | None) -> bool:
     )
 
 
+def _newest_of_source(connection, source_key: str) -> dict | None:
+    """The newest row of a source (highest rowid), decoded; None when the source has none."""
+    return _decode(
+        connection.execute(
+            "SELECT * FROM jobs WHERE source_key=? ORDER BY rowid DESC LIMIT 1", (source_key,)
+        ).fetchone()
+    )
+
+
 def source_history(source_key: str) -> dict | None:
     with _connection() as connection:
-        return (
-            None
-            if connection is None
-            else _decode(
-                connection.execute(
-                    "SELECT * FROM jobs WHERE source_key=? ORDER BY rowid DESC LIMIT 1", (source_key,)
-                ).fetchone()
-            )
-        )
+        return None if connection is None else _newest_of_source(connection, source_key)
 
 
 def admit(plan: dict) -> tuple[dict, bool]:
@@ -624,13 +625,7 @@ def _unblock_rows(connection, job_id: str) -> tuple[dict | None, dict | None]:
     job = _decode(connection.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
     if job is None:
         return None, None
-    newest = _decode(
-        connection.execute(
-            "SELECT * FROM jobs WHERE source_key=? ORDER BY rowid DESC LIMIT 1",
-            (job["source_type"] + ":" + job["canonical_url"],),
-        ).fetchone()
-    )
-    return job, newest
+    return job, _newest_of_source(connection, job["source_type"] + ":" + job["canonical_url"])
 
 
 def unblock_state(job_id: str) -> tuple[dict | None, dict | None]:
@@ -680,7 +675,7 @@ def _archive_selection(connection) -> tuple[list[tuple], int]:
         "SELECT rowid, job_id, source_key, plan_id, context_digest, payload, slot FROM jobs ORDER BY rowid"
     ).fetchall()
     newest: dict[str, tuple[int, dict | None]] = {}
-    for row in rows:
+    for row in rows:  # the last row of a source wins: the rule of _newest_of_source, in one pass
         newest[row[2]] = (row[0], _decode(row[1:]))
     kept = {rowid for rowid, job in newest.values() if blocks_readmission(job)}
     selected = [row[:6] for row in rows if row[6] is None and row[0] not in kept]

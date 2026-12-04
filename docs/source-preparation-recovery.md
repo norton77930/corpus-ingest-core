@@ -177,6 +177,8 @@ Checks run in this order. The first one that applies is reported. A refusal chan
 | `not_newest` | A newer job of the same source exists, and that job decides whether the source is blocked. Look at the newest job of that source. |
 | `not_blocking` | The status is not `failed`, or the reason is `launch_failed` or `operator_released`. The job does not block its source. There is nothing to unblock. |
 
+A job with status `attention_required` and a released slot can exist only in a hand-edited store. Unblock answers `not_blocking` for it and release answers `slot_not_held`, and no operator command clears that row.
+
 ### 2. Confirm
 
 ```powershell
