@@ -1,6 +1,6 @@
 # Feature Specification: Source preparation operator recovery
 
-Date: 2026-12-04 | Status: Draft; awaiting operator approval; nothing implemented | Branch: spec-061-preparation-job-operator-release
+Date: 2026-12-04 | Status: Approved 2026-12-04; implementation in progress | Branch: spec-061-preparation-job-operator-release
 
 ## Context
 
@@ -77,7 +77,7 @@ Job archive: an append-only file of terminal job records removed from the ledger
 - **SC-004**: An archive run on a full fixture store restores admission, and the archive plus the remaining ledger together contain every original job record.
 - **SC-005**: The MCP registry, tool order and signatures are unchanged.
 
-## Open Decisions for the Operator
+## Resolved Decisions (operator approved the proposals on 2026-12-04)
 
 1. **Liveness override (FR-004)**: allow the second acknowledgement for a reused process id, or always refuse while any process has that id. Proposed: allow, since a reused id would otherwise block forever.
 2. **Archive in this feature (US3, FR-008/009)**: include it, or ship release only and leave capacity for later. Proposed: include; it is the only row-removing part and is reviewed separately.
@@ -86,4 +86,4 @@ Job archive: an append-only file of terminal job records removed from the ledger
 
 ## Assumptions
 
-The operator runs the command at a terminal on the machine that owns the data directory. One operator acts at a time; the ledger's existing write transaction serializes concurrent commands. Process liveness is an observation, not proof, which is why the operator's acknowledgement is always required. Constitution reviewed without amendment. Plan, tasks, checklist and analysis follow after this specification is approved.
+The operator runs the command at a terminal on the machine that owns the data directory. One operator acts at a time; the ledger's existing write transaction serializes concurrent commands. Process liveness is an observation, not proof, which is why the operator's acknowledgement is always required. Constitution reviewed without amendment. See plan.md, contracts/operator.md, tasks.md and checklists/requirements.md.

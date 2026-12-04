@@ -1,0 +1,61 @@
+# Contract: operator recovery of source preparation jobs
+
+Operator-only. Thin CLI over Core. No MCP tool, no Skill, no automatic caller.
+
+## CLI
+
+`python scripts/recover_source_preparation.py release <job_id> [--confirm --worker-stopped-ack <job_id>] [--pid-reused-ack <pid>]`
+
+`python scripts/recover_source_preparation.py archive [--confirm]`
+
+Without `--confirm` both subcommands preview and write nothing. Output is one JSON object on stdout. Exit code 0 for a preview or a completed change, 1 for a refusal or an unavailable store. Output never contains absolute paths outside the data directory, plan contents or owner tokens.
+
+## Release
+
+Preview fields: `job_id`, `status`, `stage`, `reason`, `slot_state`, `heartbeat_age_seconds`, `worker_pid`, `worker_process` (`not_recorded`, `not_running`, `running`, `unknown`), `leftover_partial_files` (file names for that episode containing `.part`, `.old` or `.wfderive.`), `releasable`, `refusal` (null or one fixed reason), `would_change`.
+
+Fixed refusal reasons, checked in this order:
+
+| Reason | Condition |
+|---|---|
+| `invalid_request` | job id is not 32 lowercase hex characters, or an acknowledgement does not match |
+| `not_found` | no such job |
+| `store_unavailable` | the ledger cannot be read or the row is invalid |
+| `slot_not_held` | the job's slot is already released |
+| `clock_ambiguous` | a stored timestamp of the job is in the future |
+| `heartbeat_fresh` | heartbeat age is not greater than the stale threshold (120 s) |
+| `worker_running` | the recorded process is observed `running` or `unknown` and `--pid-reused-ack` is absent or names another pid |
+| `acknowledgement_required` | `--confirm` without `--worker-stopped-ack` equal to the job id |
+
+A confirmed release re-reads the row and repeats every check inside one ledger write transaction. It then stores `status=failed`, `reason=operator_released`, `slot_state=released`, a new `updated_at`, and leaves every other field, including `heartbeat_at`, `worker_pid`, `stage` and the plan, unchanged. It ends no process, deletes no file and starts no worker.
+
+Process observation: on Windows, open the process with query-limited access and read its exit code; on POSIX, signal 0. A permission error counts as `running`. Any other failure is `unknown`. No new dependency.
+
+After a release:
+
+- a late `update` or `claim` by the old worker is refused with `owner_unavailable`;
+- the newest job of a source with reason `operator_released` does not raise `previous_outcome_unconfirmed`;
+- partial-artifact blocking is unchanged.
+
+A build older than this feature cannot decode a row with reason `operator_released` and reports `store_unavailable` for it. Downgrade is not supported.
+
+## Archive
+
+Candidates: rows whose slot is released, excluding the newest row of each source. Rows holding the slot are never candidates. If any row in the ledger fails validation the command refuses with `store_unavailable` and changes nothing.
+
+Preview fields: `candidates`, `retained`, `job_limit`, `archive_directory` (relative to the data directory), `would_change`.
+
+A confirmed archive, inside one ledger write transaction:
+
+1. creates a new file `preparation-jobs/archive/jobs-archive-<UTC yyyymmddTHHMMSSZ>-<8 hex>.jsonl` with exclusive creation; each line is a JSON object with the stored columns `job_id`, `source_key`, `plan_id`, `context_digest`, `payload` of one candidate, in rowid order;
+2. flushes and syncs the file, reopens it, and compares every line with the selected rows;
+3. deletes exactly those rows, checking the affected-row count;
+4. commits.
+
+A failure in step 1 or 2 removes nothing; a file created by the failed run is deleted if it can be. A failure in step 3 or 4 rolls the ledger back and leaves the archive file, so no record exists only in a deleted state. Archive files are never rewritten, merged or read by any other feature.
+
+Confirmed output: `archived`, `retained`, `archive_file` (relative), `archive_sha256`.
+
+## Unchanged
+
+MCP Tools 33 and 34: signatures, order, read-only inspection and messages. SQLite columns and `user_version`. Payload schema versions 1 and 2 and their key sets. The job limit of 1024 retained rows. Slot retention without an operator command.
