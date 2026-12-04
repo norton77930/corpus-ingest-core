@@ -486,6 +486,85 @@ def test_archive_file_failure_removes_nothing_and_its_file(tmp_data_dirs, monkey
     assert archive_files(tmp_data_dirs) == []
 
 
+class _FakeOs:
+    """The recovery module's `os` with a chosen `name`; directory opens, fsyncs and closes are faked and logged.
+
+    Patching this one module attribute (not the global `os.name`) keeps pathlib intact on every platform.
+    """
+
+    _DIRECTORY_FD = 987654
+
+    def __init__(self, real, name, events, *, fail_directory_sync=False):
+        self._real = real
+        self.name = name
+        self.events = events
+        self.fail_directory_sync = fail_directory_sync
+
+    def __getattr__(self, attribute):
+        return getattr(self._real, attribute)
+
+    def open(self, path, flags, *args, **kwargs):
+        if Path(path).is_dir():
+            self.events.append(("open_directory", Path(path), flags))
+            return self._DIRECTORY_FD
+        return self._real.open(path, flags, *args, **kwargs)
+
+    def fsync(self, descriptor):
+        if descriptor != self._DIRECTORY_FD:
+            self.events.append(("fsync_file",))
+            return self._real.fsync(descriptor)
+        self.events.append(("fsync_directory",))
+        if self.fail_directory_sync:
+            raise OSError("injected directory sync failure")
+        return None
+
+    def close(self, descriptor):
+        if descriptor != self._DIRECTORY_FD:
+            return self._real.close(descriptor)
+        self.events.append(("close_directory",))
+        return None
+
+
+def fake_os(monkeypatch, name, **options):
+    module = recovery()
+    events = []
+    monkeypatch.setattr(module, "os", _FakeOs(module.os, name, events, **options))
+    return events
+
+
+def test_archive_syncs_the_archive_directory_after_the_file_on_posix(tmp_data_dirs, monkeypatch):
+    populate(monkeypatch, slot_holder=True)
+    events = fake_os(monkeypatch, "posix")
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] is None and result["archived"] == 7
+    assert [event[0] for event in events] == ["fsync_file", "open_directory", "fsync_directory", "close_directory"]
+    assert events[1][1] == tmp_data_dirs / "preparation-jobs" / "archive"
+    assert events[1][2] & recovery().os.O_RDONLY == recovery().os.O_RDONLY
+    [archive] = archive_files(tmp_data_dirs)
+    assert result["archive_file"] == "preparation-jobs/archive/" + archive.name
+
+
+def test_archive_directory_sync_failure_removes_nothing_and_its_file(tmp_data_dirs, monkeypatch):
+    populate(monkeypatch, slot_holder=True)
+    original = rows(tmp_data_dirs)
+    events = fake_os(monkeypatch, "posix", fail_directory_sync=True)
+    result = recovery().archive(confirm=True)
+    assert result == dict(
+        archived=0, retained=None, archive_file=None, archive_sha256=None, refusal="archive_write_failed"
+    )
+    assert rows(tmp_data_dirs) == original
+    assert archive_files(tmp_data_dirs) == []
+    assert [event[0] for event in events][-2:] == ["fsync_directory", "close_directory"]
+
+
+def test_archive_does_not_open_the_directory_on_windows(tmp_data_dirs, monkeypatch):
+    populate(monkeypatch, slot_holder=True)
+    events = fake_os(monkeypatch, "nt")
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] is None and result["archived"] == 7
+    assert [event[0] for event in events] == ["fsync_file"]
+
+
 def test_archive_delete_failure_rolls_back_and_keeps_the_file(tmp_data_dirs, monkeypatch):
     jobs = ledger()
     populate(monkeypatch, slot_holder=True)
@@ -506,10 +585,11 @@ def test_archive_delete_failure_rolls_back_and_keeps_the_file(tmp_data_dirs, mon
     assert len(lines(archive)) == 7
 
 
-def test_invalid_row_anywhere_refuses_and_changes_nothing(tmp_data_dirs, monkeypatch):
+@pytest.mark.parametrize("invalid", ["B", "A1", "A2"])  # A1, A2: older rows of a source, archive candidates
+def test_invalid_row_anywhere_refuses_and_changes_nothing(tmp_data_dirs, monkeypatch, invalid):
     ids = populate(monkeypatch, slot_holder=True)
     with sqlite3.connect(store(tmp_data_dirs)) as connection:
-        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["B"]))
+        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids[invalid]))
     before = snapshot(tmp_data_dirs)
     assert recovery().archive()["refusal"] == "store_unavailable"
     result = recovery().archive(confirm=True)

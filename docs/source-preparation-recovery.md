@@ -140,7 +140,7 @@ Fields: `candidates` (rows that would move), `retained` (rows that would stay), 
 
 ### 2. Confirm
 
-Run a confirmed archive only when no preparation job is active. It holds the ledger write lock while it writes and verifies the file, and a worker write that waits more than 1 second fails. That job then fails, ends `attention_required` once it has started writing files (or stays stale if its final write also fails), and needs a release.
+Run a confirmed archive only when no preparation job is active. It holds the ledger write lock while it writes and verifies the file, and a worker write that waits more than 1 second fails. A job that had already started writing files then ends `attention_required` (or stays stale if its final write also fails) and needs a release. A job that had not yet started writing files ends `failed` and frees the slot itself. Its source then stays blocked, and no operator command clears it. This is the known limit described in [When this applies](#when-this-applies).
 
 ```powershell
 python scripts/recover_source_preparation.py archive --confirm

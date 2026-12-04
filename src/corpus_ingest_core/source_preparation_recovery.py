@@ -252,6 +252,17 @@ def _read_archive(path: Path) -> bytes:
         return handle.read()
 
 
+def _sync_directory(directory: Path) -> None:
+    """Make the new archive file's directory entry durable; Windows cannot open a directory, so it is skipped."""
+    if os.name == "nt":
+        return
+    descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 class _ArchiveWriter:
     """Step 1 and 2 of a confirmed archive; called by the ledger inside its write transaction."""
 
@@ -281,6 +292,7 @@ class _ArchiveWriter:
             written = _read_archive(path)
             if written != data or [json.loads(line) for line in written.decode("ascii").splitlines()] != records:
                 raise ValueError("archive read-back differs")
+            _sync_directory(directory)
         except Exception:
             if created:
                 try:
