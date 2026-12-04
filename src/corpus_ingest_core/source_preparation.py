@@ -366,12 +366,7 @@ def _preview(url, *, ignore_job_id=None, host_transport=None, legacy=False):
             if active["status"] not in jobs.ACTIVE:
                 result["status"] = "blocked"
             return result
-        previous = jobs.source_history(source_type + ":" + identity.canonical_url)
-        if (
-            previous
-            and previous["status"] in {"failed", "attention_required"}
-            and previous["reason"] != "launch_failed"
-        ):
+        if jobs.blocks_readmission(jobs.source_history(source_type + ":" + identity.canonical_url)):
             raise PreparationError("previous_outcome_unconfirmed")
         payloads = []
         ready, writes, reuses, state, stages = _artifacts(identity, title, module, payload_sink=payloads)

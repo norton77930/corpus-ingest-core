@@ -10,6 +10,7 @@ import sqlite3
 import stat
 import threading
 import uuid
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +38,7 @@ REASONS = frozenset(
         "validation_failed",
         "plan_changed",
         "transcription_runtime_unavailable",
+        "operator_released",
     }
 )
 _WRITE_LOCK = threading.RLock()
@@ -408,6 +410,19 @@ def active_job() -> dict | None:
         return None if connection is None else _decode(connection.execute("SELECT * FROM jobs WHERE slot=1").fetchone())
 
 
+def blocks_readmission(job: dict | None) -> bool:
+    """Whether this newest job of a source refuses a new preparation with ``previous_outcome_unconfirmed``.
+
+    The one definition shared by preparation preview and operator archive, which
+    keeps such a row so archiving never unblocks its source.
+    """
+    return (
+        job is not None
+        and job["status"] in {"failed", "attention_required"}
+        and job["reason"] not in {"launch_failed", "operator_released"}
+    )
+
+
 def source_history(source_key: str) -> dict | None:
     with _connection() as connection:
         return (
@@ -549,6 +564,109 @@ def refuse_launch(job_id: str):
 
 def uncertain_launch(job_id: str):
     _launch_outcome(job_id, uncertain=True)
+
+
+def release_refusal(job: dict, now: datetime) -> str | None:
+    """Ledger-state reason an operator release is refused, in contract order; None if releasable."""
+    if job["slot_state"] == "released":
+        return "slot_not_held"
+    if any(
+        datetime.fromisoformat(job[key]) > now
+        for key in ("created_at", "updated_at", "heartbeat_at", "readiness_verified_at")
+        if job[key] is not None
+    ):
+        return "clock_ambiguous"
+    if (now - datetime.fromisoformat(job["heartbeat_at"])).total_seconds() <= STALE_SECONDS:
+        return "heartbeat_fresh"
+    return None
+
+
+def operator_release(job_id: str, *, observed_pid: int | None) -> dict:
+    """Free the slot of one stale job after an operator confirmed its worker stopped.
+
+    Only the operator recovery command calls this. The row is re-read and every
+    ledger check repeated inside one write transaction; the liveness observation
+    the caller made applies only while the row still records ``observed_pid``.
+    """
+    validate_job_id(job_id)
+    if not _store_path().exists():
+        raise PreparationError("not_found")
+    with _WRITE_LOCK, _connection(write=True) as connection:
+        job = _decode(connection.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
+        if job is None:
+            raise PreparationError("not_found")
+        refusal = release_refusal(job, utc_now())
+        if refusal is not None:
+            raise PreparationError(refusal)
+        if job["worker_pid"] != observed_pid:
+            raise PreparationError("worker_running")
+        job.update(status="failed", reason="operator_released", slot_state="released", updated_at=_time())
+        _save(connection, job)
+        return job
+
+
+ARCHIVE_COLUMNS = ("job_id", "source_key", "plan_id", "context_digest", "payload")
+
+
+def _archive_selection(connection) -> tuple[list[tuple], int]:
+    """Validate every row; select released rows that admission no longer consults.
+
+    A released row is selected unless it is the newest row of its source and
+    ``blocks_readmission``: archiving then never changes whether a source is
+    blocked. Returns the selected ``(rowid, job_id, source_key, plan_id,
+    context_digest, payload)`` rows in rowid order and the total row count. One
+    invalid row anywhere refuses the whole selection with ``store_unavailable``.
+    """
+    rows = connection.execute(
+        "SELECT rowid, job_id, source_key, plan_id, context_digest, payload, slot FROM jobs ORDER BY rowid"
+    ).fetchall()
+    newest: dict[str, tuple[int, dict | None]] = {}
+    for row in rows:
+        newest[row[2]] = (row[0], _decode(row[1:]))
+    kept = {rowid for rowid, job in newest.values() if blocks_readmission(job)}
+    selected = [row[:6] for row in rows if row[6] is None and row[0] not in kept]
+    return selected, len(rows)
+
+
+def archive_preview() -> tuple[int, int]:
+    """Read-only count of ``(candidates, total rows)``; a missing store has none."""
+    with _connection() as connection:
+        if connection is None:
+            return 0, 0
+        selected, total = _archive_selection(connection)
+        return len(selected), total
+
+
+def _delete_archived(connection, selected: list[tuple]) -> None:
+    deleted = 0
+    for rowid, job_id, _source, _plan, _context, payload in selected:
+        deleted += connection.execute(
+            "DELETE FROM jobs WHERE rowid=? AND job_id=? AND payload=? AND slot IS NULL", (rowid, job_id, payload)
+        ).rowcount
+    if deleted != len(selected):
+        raise PreparationError("store_unavailable")
+
+
+def archive_rows(write: Callable[[list[dict]], object]) -> tuple[int, int]:
+    """Archive the rows ``_archive_selection`` selects; only the operator recovery command calls this.
+
+    Inside one write transaction: select and validate, hand the stored column
+    values (rowid order) to ``write``, which must persist and verify them or
+    raise, then delete exactly those rows and commit. Returns ``(archived,
+    retained)``. ``write`` is not called when nothing is selected.
+    """
+    candidates, total = archive_preview()
+    if candidates == 0:
+        # Zero-write when nothing could be archived; a write connection would
+        # otherwise create or initialize a missing or empty store.
+        return 0, total
+    with _WRITE_LOCK, _connection(write=True) as connection:
+        selected, total = _archive_selection(connection)
+        if not selected:
+            return 0, total
+        write([dict(zip(ARCHIVE_COLUMNS, row[1:], strict=True)) for row in selected])
+        _delete_archived(connection, selected)
+        return len(selected), total - len(selected)
 
 
 def inspect(job_id: str) -> dict:

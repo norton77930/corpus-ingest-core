@@ -819,7 +819,7 @@ Stages: queued, downloading, transcribing, validating; completion requires
 validated canonical transcripts. No LLM, Q&A, summary or learning documents are
 generated. Finance profiles can prepare transcripts but show incompatibility
 with downstream lecture generation. Partial artifacts and uncertain outcomes
-require operator inspection; force is false, history is preserved.
+require operator inspection; force is false, history is preserved. The operator, not an agent or Skill, can release a stuck slot or archive finished jobs with a terminal command documented in [source preparation recovery](source-preparation-recovery.md); status and the MCP tools stay read-only.
 
 Windows stdio submissions are blocked with worker_host_incompatible: nested
 process jobs cannot provide the required connection-independent lifetime.
