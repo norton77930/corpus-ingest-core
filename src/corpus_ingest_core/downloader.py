@@ -8,6 +8,7 @@ import requests
 from .errors import AudioUrlMissingError, DownloadFailedError
 from .feed_reader import get_episode
 from .models import AudioAsset
+from .path_rename_retry import replace_with_retry
 from .storage import audio_asset_path
 
 SUPPORTED_URL_EXTENSIONS = {".mp3", ".m4a"}
@@ -85,7 +86,7 @@ def _write_stream_to_file(response, target_path: Path, url: str) -> None:
         part_path.unlink(missing_ok=True)
         raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
-    part_path.replace(target_path)
+    replace_with_retry(part_path, target_path)
 
 
 def _asset_for_existing_file(episode, target_path: Path, content_type: str | None = None) -> AudioAsset:

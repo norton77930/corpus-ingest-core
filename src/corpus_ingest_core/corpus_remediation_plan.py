@@ -18,6 +18,7 @@ from .models import (
     CorpusRemediationPlanResult,
     CorpusRemediationWarning,
 )
+from .path_rename_retry import replace_with_retry
 
 PLAN_MODE = "deterministic-corpus-remediation-plan-v1"
 SOURCE_SCOPE = "refreshed-local-corpus-index-only"
@@ -482,8 +483,8 @@ def _write_plan(
             encoding="utf-8",
         )
         markdown_part_path.write_text(markdown, encoding="utf-8")
-        json_part_path.replace(json_path)
-        markdown_part_path.replace(markdown_path)
+        replace_with_retry(json_part_path, json_path)
+        replace_with_retry(markdown_part_path, markdown_path)
     except OSError as exc:
         for part_path in (json_part_path, markdown_part_path):
             try:

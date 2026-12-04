@@ -11,6 +11,7 @@ from .artifact_lock import exclusive_artifact_claim
 from .episode_claim import episode_writer_claimed
 from .generation_proof import notify_child_artifact_committed
 from .models import SemanticSummarySmokeReviewResult
+from .path_rename_retry import replace_with_retry
 from .semantic_review_artifact import (
     inspect_semantic_review_file,
     semantic_review_payload,
@@ -141,11 +142,11 @@ def _publish_review_artifacts(
     try:
         markdown_stage.write_text(markdown, encoding="utf-8")
         json_stage.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        markdown_stage.replace(report_markdown_path)
+        replace_with_retry(markdown_stage, report_markdown_path)
         markdown_committed = True
         # A reader treats JSON as the commit marker, so it is committed only after
         # its Markdown companion is completely in place.
-        json_stage.replace(report_json_path)
+        replace_with_retry(json_stage, report_json_path)
     except Exception:
         if markdown_committed:
             try:

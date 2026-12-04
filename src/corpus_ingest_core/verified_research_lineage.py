@@ -26,6 +26,7 @@ from .canonical_transcript import (
 )
 from .errors import VerifiedResearchReportInputError
 from .external_data_verification import VERIFICATION_MODE
+from .path_rename_retry import replace_with_retry
 from .secure_local_snapshot import secure_read_bytes
 from .semantic_review_artifact import REVIEW_BOUNDARY, REVIEW_MODE, inspect_semantic_review
 
@@ -956,7 +957,7 @@ def _write_atomic_json(path: Path, payload: dict[str, Any]) -> None:
     part = path.with_name(f"{path.name}.{uuid.uuid4().hex}.part")
     try:
         part.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-        part.replace(path)
+        replace_with_retry(part, path)
     except OSError as exc:
         raise VerifiedResearchReportInputError("verified report lineage write failed") from exc
     finally:

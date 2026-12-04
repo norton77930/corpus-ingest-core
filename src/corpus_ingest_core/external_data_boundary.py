@@ -12,6 +12,7 @@ from .config import load_podcast_profile
 from .episode_claim import episode_writer_claimed
 from .errors import ExternalDataBoundaryFailedError, ExternalDataBoundaryInputError
 from .models import ExternalDataBoundaryAsset
+from .path_rename_retry import replace_with_retry
 from .storage import external_data_boundary_asset_paths, industry_chain_mapping_asset_paths
 
 BOUNDARY_MODE = "external-data-boundary-v1"
@@ -308,8 +309,8 @@ def _write_boundary(
             encoding="utf-8",
         )
         markdown_part_path.write_text(markdown, encoding="utf-8")
-        json_part_path.replace(json_path)
-        markdown_part_path.replace(markdown_path)
+        replace_with_retry(json_part_path, json_path)
+        replace_with_retry(markdown_part_path, markdown_path)
     except OSError as exc:
         for part_path in (json_part_path, markdown_part_path):
             try:

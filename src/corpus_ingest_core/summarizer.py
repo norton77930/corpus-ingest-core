@@ -8,6 +8,7 @@ from typing import Any
 from .config import load_podcast_profile
 from .errors import SummaryFailedError, TranscriptMissingError, TranscriptParseError
 from .models import SummaryAsset
+from .path_rename_retry import replace_with_retry
 from .storage import (
     find_transcript_asset_paths,
     summary_asset_path,
@@ -300,7 +301,7 @@ def _write_summary(summary_path: Path, markdown: str) -> None:
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         part_path.unlink(missing_ok=True)
         part_path.write_text(markdown, encoding="utf-8")
-        part_path.replace(summary_path)
+        replace_with_retry(part_path, summary_path)
     except OSError as exc:
         try:
             part_path.unlink(missing_ok=True)

@@ -24,6 +24,7 @@ from .config import load_podcast_profile
 from .errors import PodcastIngestCoreError, WorkflowDerivationError, WorkflowDerivationStateError
 from .llm_provider import create_provider, require_exact_api_cost_ack
 from .models import WorkflowDerivationResult
+from .path_rename_retry import rename_with_retry
 from .report_safety import matched_investment_advice_guard
 from .run_report_io import write_part_staged_report_pair
 from .secure_local_snapshot import secure_read_bytes
@@ -612,7 +613,7 @@ def _restore_owned_backup(old: Path, dest: Path) -> bool:
     try:
         if _lstat(dest) is not None:
             return False
-        old.rename(dest)
+        rename_with_retry(old, dest)
     except (OSError, WorkflowDerivationStateError):
         return False
     return True
@@ -672,9 +673,9 @@ def _atomic_write_pair(paths: storage.WorkflowDerivationPaths, bodies: dict[str,
             outputs[role] = lineage.bytes_digest(raw)
         staged_record = {**record, "output_sha256": outputs}
         (part / lineage.RECEIPT_FILENAME).write_bytes(lineage.encode_record(staged_record))
-        dest.rename(old)
+        rename_with_retry(dest, old)
         moved = True
-        part.rename(dest)
+        rename_with_retry(part, dest)
         committed = True
     except (OSError, lineage.RecordError, WorkflowDerivationStateError) as exc:
         if committed:

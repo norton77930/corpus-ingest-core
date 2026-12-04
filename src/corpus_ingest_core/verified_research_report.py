@@ -19,6 +19,7 @@ from .canonical_transcript import (
     resolve_canonical_transcript_asset_paths,
 )
 from .errors import VerifiedResearchReportInputError
+from .path_rename_retry import replace_with_retry
 from .report_safety import (
     OMITTED_VALUE,
     contains_sensitive_text,
@@ -327,7 +328,7 @@ def publish_verified_research_report_bundle(
                 _verify_staged_bundle(staging_dir, assembly)
                 _verify_assembly_sources(assembly)
                 try:
-                    staging_dir.replace(paths.bundle_dir)
+                    replace_with_retry(staging_dir, paths.bundle_dir)
                 except OSError as exc:
                     if not _destination_exists_error(exc) or not paths.bundle_dir.exists():
                         raise

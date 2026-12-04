@@ -15,6 +15,7 @@ from .errors import (
     ExternalDataVerificationInputError,
 )
 from .models import ExternalDataVerificationAsset
+from .path_rename_retry import replace_with_retry
 from .storage import external_data_boundary_asset_paths
 
 VERIFICATION_MODE = "fixture-external-data-v1"
@@ -387,7 +388,7 @@ def _write_preverification_boundary_snapshot(podcast_id: str, episode_ref: str, 
                 raise ExternalDataVerificationFailedError("preverification boundary snapshot identity collision")
             return path
         stage_path.write_bytes(boundary_raw)
-        stage_path.replace(path)
+        replace_with_retry(stage_path, path)
         return path
     except ExternalDataVerificationFailedError:
         raise
@@ -414,8 +415,8 @@ def _write_boundary(json_path: Path, markdown_path: Path, payload: dict[str, Any
             encoding="utf-8",
         )
         markdown_part_path.write_text(markdown, encoding="utf-8")
-        json_part_path.replace(json_path)
-        markdown_part_path.replace(markdown_path)
+        replace_with_retry(json_part_path, json_path)
+        replace_with_retry(markdown_part_path, markdown_path)
     except OSError as exc:
         for part_path in (json_part_path, markdown_part_path):
             try:

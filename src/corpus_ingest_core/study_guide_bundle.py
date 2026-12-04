@@ -27,6 +27,7 @@ from .config import load_podcast_profile
 from .errors import PodcastIngestCoreError, StudyGuideBundleError, StudyGuideBundleStateError
 from .llm_provider import create_provider, require_exact_api_cost_ack
 from .models import StudyGuideBundleResult
+from .path_rename_retry import rename_with_retry
 from .report_safety import matched_investment_advice_guard
 from .run_report_io import write_part_staged_report_pair
 from .secure_local_snapshot import secure_read_bytes
@@ -745,7 +746,7 @@ def _rollback_moved_bundle(old: Path, dest: Path) -> bool:
     """Move this attempt's backup back. Success is the rename itself."""
 
     try:
-        old.rename(dest)
+        rename_with_retry(old, dest)
     except OSError:
         return False
     return True
@@ -826,9 +827,9 @@ def _atomic_write_bundle(
                 completed["output_sha256"][role] = lineage.bytes_digest(raw)
             (part / lineage.RECEIPT_FILENAME).write_bytes(lineage.encode_record(completed))
         if dest_existed:
-            dest.rename(old)
+            rename_with_retry(dest, old)
             moved = True
-        part.rename(dest)
+        rename_with_retry(part, dest)
         committed = True
     except StudyGuideBundleStateError as exc:
         if moved and not committed:

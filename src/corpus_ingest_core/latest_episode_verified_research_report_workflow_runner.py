@@ -46,6 +46,7 @@ from .models import (
     LatestEpisodeVerifiedResearchReportWorkflowStep,
     LatestEpisodeVerifiedResearchReportWorkflowWarning,
 )
+from .path_rename_retry import replace_with_retry
 from .report_safety import OMITTED_VALUE, contains_sensitive_text, is_sensitive_key, safe_text
 from .research_workflow import run_research_workflow
 from .secure_local_snapshot import secure_snapshot
@@ -1911,7 +1912,7 @@ def _unproven_research_artifacts_cleared(targets: dict[str, tuple[Path, Path]]):
                 continue
             quarantine = path.with_name(f".{path.name}.{uuid.uuid4().hex}.superseded")
             try:
-                path.replace(quarantine)
+                replace_with_retry(path, quarantine)
             except OSError as exc:
                 raise LatestEpisodeVerifiedResearchReportWorkflowRunnerFailedError(
                     "unproven research artifact could not be cleared"
@@ -1940,7 +1941,7 @@ def _restore_research_prestate(quarantined: list[tuple[Path, Path]]) -> bool:
     restored = True
     for path, quarantine in quarantined:
         try:
-            quarantine.replace(path)
+            replace_with_retry(quarantine, path)
         except OSError:
             restored = False
     return restored
@@ -1964,7 +1965,7 @@ def _restore_exact_bytes(root: Path, path: Path, raw: bytes | None, max_bytes: i
             path.unlink(missing_ok=True)
             return secure_snapshot(root, path, max_bytes=max_bytes) is None and not path.exists()
         stage.write_bytes(raw)
-        stage.replace(path)
+        replace_with_retry(stage, path)
         restored = secure_snapshot(root, path, max_bytes=max_bytes)
         return restored is not None and restored.raw == raw
     except OSError:
@@ -2475,7 +2476,7 @@ def _write_checkpoint_locked(
                 json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
                 encoding="utf-8",
             )
-            part_path.replace(path)
+            replace_with_retry(part_path, path)
         finally:
             try:
                 part_path.unlink(missing_ok=True)

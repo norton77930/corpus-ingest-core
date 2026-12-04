@@ -23,6 +23,7 @@ from .llm_provider import (
     require_exact_api_cost_ack,
 )
 from .models import SummaryAsset
+from .path_rename_retry import replace_with_retry
 from .storage import semantic_summary_asset_path
 from .summary_profiles import SummaryProfile, resolve_summary_profile
 from .validator import validate_transcript
@@ -483,7 +484,7 @@ def _write_summary(summary_path: Path, markdown: str) -> None:
         summary_path.parent.mkdir(parents=True, exist_ok=True)
         part_path.unlink(missing_ok=True)
         part_path.write_text(markdown, encoding="utf-8")
-        part_path.replace(summary_path)
+        replace_with_retry(part_path, summary_path)
     except OSError as exc:
         try:
             part_path.unlink(missing_ok=True)
