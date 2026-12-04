@@ -146,7 +146,17 @@ In one ledger write transaction the command:
 
 Output: `archived`, `retained`, `archive_file` (relative) and `archive_sha256`. Keep the file. Archive files are never rewritten, merged or read by any other feature.
 
-If the write or comparison fails, no row is removed. If the delete or commit fails, the ledger rolls back and the archive file stays, so no record exists only in a deleted state.
+Both outputs carry a `refusal` field, null on success. The command exits 1 when it is set:
+
+| Refusal | Meaning | What to do |
+|---|---|---|
+| `store_unavailable` | The ledger cannot be read, a row is invalid, or the delete or commit failed. | Nothing was removed. If `archive_file` is set, that verified file was kept; run the command again. |
+| `unsafe_path` | `preparation-jobs/archive` is not a plain directory inside the data directory. | Inspect that path yourself. |
+| `archive_write_failed` | The file could not be written or did not read back identical. | Nothing was removed. Check disk space and permissions, then run it again. |
+
+If the write or comparison fails, no row is removed. If the delete or commit fails, the ledger rolls back and the archive file stays, so no record exists only in a deleted state. A run interrupted after the file was written leaves that file and an unchanged ledger; the next run writes a second file with the same rows.
+
+An archive file holds the complete stored records of the archived jobs, including their plans and internal owner tokens. The command output never shows these. Treat the file like the ledger itself: keep it inside the data directory and do not share it.
 
 The job limit still counts retained rows. Archiving does not raise it.
 

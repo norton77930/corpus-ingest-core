@@ -1,7 +1,9 @@
-"""SPEC061 operator release of a stuck preparation slot, with owned stores and a liveness seam."""
+"""SPEC061 operator release of a stuck slot and archive of finished jobs, with owned stores and seams."""
 
+import hashlib
 import importlib.util
 import json
+import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -353,3 +355,236 @@ def test_cli_pid_reused_ack_and_missing_store(tmp_data_dirs, monkeypatch, capsys
     assert code == 1 and refused["refusal"] == "worker_running"
     code, _, released = _run(capsys, [*argv, "--pid-reused-ack", pid])
     assert code == 0 and released["released"] is True
+
+
+# Archive (US3, FR-008, FR-009)
+
+COLUMNS = ("job_id", "source_key", "plan_id", "context_digest", "payload")
+
+
+def rows(data_dir):
+    query = "SELECT job_id, source_key, plan_id, context_digest, payload FROM jobs ORDER BY rowid"
+    with sqlite3.connect(store(data_dir)) as connection:
+        return [dict(zip(COLUMNS, row, strict=True)) for row in connection.execute(query)]
+
+
+def terminal(source):
+    jobs = ledger()
+    job, _ = jobs.admit(plan(source))
+    jobs.refuse_launch(job["job_id"])
+    return job["job_id"]
+
+
+def populate(monkeypatch, *, slot_holder):
+    """A: three terminal rows; B: its only row terminal; D: operator-released, then terminal; C: terminal, then holder."""
+    jobs = ledger()
+    ids = {name: terminal("111111111") for name in ("A1", "A2", "A3")}
+    ids["B"] = terminal("222222222")
+    released, _ = jobs.admit(plan("444444444"))
+    stale(monkeypatch)
+    assert confirm(released["job_id"])["released"] is True
+    ids["D1"] = released["job_id"]
+    ids["D2"] = terminal("444444444")
+    ids["C1"] = terminal("333333333")
+    if slot_holder:
+        ids["C2"] = jobs.admit(plan("333333333"))[0]["job_id"]
+    return ids
+
+
+def archive_files(data_dir):
+    directory = data_dir / "preparation-jobs" / "archive"
+    return sorted(directory.iterdir()) if directory.exists() else []
+
+
+def lines(path):
+    return [json.loads(line) for line in path.read_text(encoding="ascii").splitlines()]
+
+
+def test_archive_restores_admission_at_the_job_limit(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    ids = populate(monkeypatch, slot_holder=False)
+    monkeypatch.setattr(jobs, "MAX_JOBS", len(ids))
+    with pytest.raises(jobs.PreparationError, match="capacity_exceeded"):
+        jobs.admit(plan("555555555"))
+    original = rows(tmp_data_dirs)
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] is None and result["archived"] == 3 and result["retained"] == 4
+    [archive] = archive_files(tmp_data_dirs)
+    assert result["archive_file"] == "preparation-jobs/archive/" + archive.name
+    assert re.fullmatch(r"jobs-archive-\d{8}T\d{6}Z-[0-9a-f]{8}\.jsonl", archive.name)
+    assert result["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    archived = lines(archive)
+    assert [line["job_id"] for line in archived] == [ids[name] for name in ("A1", "A2", "D1")]
+    assert all(list(line) == list(COLUMNS) for line in archived)
+    remaining = rows(tmp_data_dirs)
+    assert [row["job_id"] for row in remaining] == [ids[name] for name in ("A3", "B", "D2", "C1")]
+    assert sorted(archived + remaining, key=lambda r: r["job_id"]) == sorted(original, key=lambda r: r["job_id"])
+    assert len(archived) + len(remaining) == len(original)
+    assert jobs.admit(plan("555555555"))[1] is True
+
+
+def test_archive_keeps_slot_holder_and_newest_row_per_source(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    ids = populate(monkeypatch, slot_holder=True)
+    assert jobs.load(ids["D1"])["reason"] == "operator_released"
+    result = recovery().archive(confirm=True)
+    assert result["archived"] == 4 and result["retained"] == 4
+    assert {row["job_id"] for row in rows(tmp_data_dirs)} == {ids[name] for name in ("A3", "B", "D2", "C2")}
+    assert jobs.active_job()["job_id"] == ids["C2"]
+    assert jobs.load(ids["D1"]) is None and jobs.inspect(ids["A1"])["reason"] == "not_found"
+    assert jobs.source_history("x-video:https://x.com/demo/status/111111111")["job_id"] == ids["A3"]
+    assert jobs.source_history("x-video:https://x.com/demo/status/333333333")["job_id"] == ids["C2"]
+
+
+def test_archive_preview_writes_nothing(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    populate(monkeypatch, slot_holder=True)
+    before = snapshot(tmp_data_dirs)
+    result = recovery().archive()
+    assert result == dict(
+        candidates=4,
+        retained=4,
+        job_limit=jobs.MAX_JOBS,
+        archive_directory="preparation-jobs/archive",
+        would_change=True,
+        refusal=None,
+    )
+    assert snapshot(tmp_data_dirs) == before
+    assert not (tmp_data_dirs / "preparation-jobs" / "archive").exists()
+
+
+def test_archive_without_store_or_candidates_writes_nothing(tmp_data_dirs):
+    assert recovery().archive()["candidates"] == 0
+    result = recovery().archive(confirm=True)
+    assert result == dict(archived=0, retained=0, archive_file=None, archive_sha256=None, refusal=None)
+    assert not (tmp_data_dirs / "preparation-jobs").exists()
+    terminal("111111111")
+    before = snapshot(tmp_data_dirs)
+    assert recovery().archive()["would_change"] is False
+    result = recovery().archive(confirm=True)
+    assert result == dict(archived=0, retained=1, archive_file=None, archive_sha256=None, refusal=None)
+    assert snapshot(tmp_data_dirs) == before
+
+
+def _fail_write(*_args):
+    raise OSError("injected write failure")
+
+
+@pytest.mark.parametrize("stage", ["write", "read_back"])
+def test_archive_file_failure_removes_nothing_and_its_file(tmp_data_dirs, monkeypatch, stage):
+    populate(monkeypatch, slot_holder=True)
+    original = rows(tmp_data_dirs)
+    if stage == "write":
+        monkeypatch.setattr(recovery(), "_write_bytes", _fail_write)
+    else:
+        monkeypatch.setattr(recovery(), "_read_archive", lambda path: path.read_bytes().replace(b"x-video", b"y", 1))
+    result = recovery().archive(confirm=True)
+    assert result == dict(
+        archived=0, retained=None, archive_file=None, archive_sha256=None, refusal="archive_write_failed"
+    )
+    assert rows(tmp_data_dirs) == original
+    assert archive_files(tmp_data_dirs) == []
+
+
+def test_archive_delete_failure_rolls_back_and_keeps_the_file(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    populate(monkeypatch, slot_holder=True)
+    original = rows(tmp_data_dirs)
+    delete = jobs._delete_archived
+
+    def delete_then_fail(connection, selected):
+        delete(connection, selected)
+        raise sqlite3.OperationalError("injected")
+
+    monkeypatch.setattr(jobs, "_delete_archived", delete_then_fail)
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] == "store_unavailable" and result["archived"] == 0
+    assert rows(tmp_data_dirs) == original
+    [archive] = archive_files(tmp_data_dirs)
+    assert result["archive_file"] == "preparation-jobs/archive/" + archive.name
+    assert result["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert len(lines(archive)) == 4
+
+
+def test_invalid_row_anywhere_refuses_and_changes_nothing(tmp_data_dirs, monkeypatch):
+    ids = populate(monkeypatch, slot_holder=True)
+    with sqlite3.connect(store(tmp_data_dirs)) as connection:
+        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["B"]))
+    before = snapshot(tmp_data_dirs)
+    assert recovery().archive()["refusal"] == "store_unavailable"
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] == "store_unavailable" and result["archived"] == 0
+    assert snapshot(tmp_data_dirs) == before
+    assert not (tmp_data_dirs / "preparation-jobs" / "archive").exists()
+
+
+@pytest.mark.parametrize("kind", ["file", "link"])
+def test_unsafe_archive_destination_refuses(tmp_data_dirs, monkeypatch, kind):
+    populate(monkeypatch, slot_holder=True)
+    destination = tmp_data_dirs / "preparation-jobs" / "archive"
+    target = tmp_data_dirs / "elsewhere"
+    target.mkdir()
+    if kind == "file":
+        destination.write_bytes(b"not a directory")
+    else:
+        try:
+            destination.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("this platform does not let the test create a directory link")
+    original = rows(tmp_data_dirs)
+    assert recovery().archive()["refusal"] == "unsafe_path"
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] == "unsafe_path" and result["archived"] == 0
+    assert rows(tmp_data_dirs) == original
+    assert list(target.iterdir()) == []
+
+
+def test_kill_between_sync_and_commit_leaves_ledger_and_rerun_archives_again(tmp_data_dirs):
+    import os
+    import subprocess
+    import sys
+
+    for source in ("111111111", "111111111", "222222222"):
+        terminal(source)
+    original = rows(tmp_data_dirs)
+    script = tmp_data_dirs / "killed_archive.py"
+    script.write_text(
+        "import os\n"
+        "from corpus_ingest_core import source_preparation_jobs as j, source_preparation_recovery as r\n"
+        "delete = j._delete_archived\n"
+        "def killed(connection, selected):\n"
+        "    delete(connection, selected)\n"
+        "    os._exit(3)\n"
+        "j._delete_archived = killed\n"
+        "r.archive(confirm=True)\n",
+        encoding="utf-8",
+    )
+    environment = os.environ.copy()
+    environment["CORPUS_INGEST_DATA_DIR"] = str(tmp_data_dirs)
+    environment["PYTHONPATH"] = str(ROOT / "src")
+    process = subprocess.run([sys.executable, str(script)], env=environment, capture_output=True, timeout=60)
+    assert process.returncode == 3, process.stderr
+    [first] = archive_files(tmp_data_dirs)
+    assert [line["job_id"] for line in lines(first)] == [original[0]["job_id"]]
+    assert rows(tmp_data_dirs) == original
+    result = recovery().archive(confirm=True)
+    assert result["archived"] == 1 and result["retained"] == len(original) - 1
+    [second] = [path for path in archive_files(tmp_data_dirs) if path != first]
+    assert lines(second) == lines(first)
+    assert rows(tmp_data_dirs) == original[1:]
+
+
+def test_cli_archive_preview_confirm_and_refusal(tmp_data_dirs, monkeypatch, capsys):
+    ids = populate(monkeypatch, slot_holder=True)
+    owner_tokens = [json.loads(row["payload"])["owner_token"] for row in rows(tmp_data_dirs)]
+    before = snapshot(tmp_data_dirs)
+    code, out, preview = _run(capsys, ["archive"])
+    assert code == 0 and preview["candidates"] == 4 and snapshot(tmp_data_dirs) == before
+    code, out, done = _run(capsys, ["archive", "--confirm"])
+    assert code == 0 and done["archived"] == 4 and done["archive_file"].startswith("preparation-jobs/archive/")
+    assert str(tmp_data_dirs) not in out and str(tmp_data_dirs).replace("\\", "\\\\") not in out
+    assert not any(token in out for token in owner_tokens)
+    with sqlite3.connect(store(tmp_data_dirs)) as connection:
+        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["B"]))
+    code, out, refused = _run(capsys, ["archive", "--confirm"])
+    assert code == 1 and refused["refusal"] == "store_unavailable"

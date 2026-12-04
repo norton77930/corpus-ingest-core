@@ -21,6 +21,10 @@ def _release(args: argparse.Namespace) -> dict:
     )
 
 
+def _archive(args: argparse.Namespace) -> dict:
+    return recovery.archive(confirm=args.confirm)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Operator recovery of source preparation jobs. Previews and writes nothing unless --confirm."
@@ -40,6 +44,9 @@ def main(argv: list[str] | None = None) -> int:
         help="The recorded worker pid, stating that the running process with it is something else",
     )
     release.set_defaults(handler=_release)
+    archive = commands.add_parser("archive", help="Move finished jobs out of a full store into an archive file")
+    archive.add_argument("--confirm", action="store_true", help="Actually write the archive and remove those rows")
+    archive.set_defaults(handler=_archive)
     args = parser.parse_args(argv)
 
     result = args.handler(args)

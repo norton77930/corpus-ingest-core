@@ -56,6 +56,10 @@ A failure in step 1 or 2 removes nothing; a file created by the failed run is de
 
 Confirmed output: `archived`, `retained`, `archive_file` (relative), `archive_sha256`.
 
+Both archive outputs carry `refusal`, null on success. Fixed archive refusal reasons: `store_unavailable` (ledger unreadable, an invalid row, or a failed delete or commit; `archive_file` then names the verified file that was kept), `unsafe_path` (the archive directory is not a plain directory inside the data directory), `archive_write_failed` (step 1 or 2 failed). With no candidates a confirmed run writes nothing and reports `archived` 0.
+
+An archive file holds the complete stored records, including plans and owner tokens of finished jobs. Command output never includes them.
+
 ## Unchanged
 
 MCP Tools 33 and 34: signatures, order, read-only inspection and messages. SQLite columns and `user_version`. Payload schema versions 1 and 2 and their key sets. The job limit of 1024 retained rows. Slot retention without an operator command.

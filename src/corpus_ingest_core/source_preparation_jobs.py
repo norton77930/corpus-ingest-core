@@ -10,6 +10,7 @@ import sqlite3
 import stat
 import threading
 import uuid
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -589,6 +590,68 @@ def operator_release(job_id: str, *, observed_pid: int | None) -> dict:
         job.update(status="failed", reason="operator_released", slot_state="released", updated_at=_time())
         _save(connection, job)
         return job
+
+
+ARCHIVE_COLUMNS = ("job_id", "source_key", "plan_id", "context_digest", "payload")
+
+
+def _archive_selection(connection) -> tuple[list[tuple], int]:
+    """Validate every row; select released rows that are not the newest of their source.
+
+    Returns the selected ``(rowid, job_id, source_key, plan_id, context_digest,
+    payload)`` rows in rowid order and the total row count. One invalid row
+    anywhere refuses the whole selection with ``store_unavailable``.
+    """
+    rows = connection.execute(
+        "SELECT rowid, job_id, source_key, plan_id, context_digest, payload, slot FROM jobs ORDER BY rowid"
+    ).fetchall()
+    newest: dict[str, int] = {}
+    for row in rows:
+        _decode(row[1:])
+        newest[row[2]] = row[0]
+    selected = [row[:6] for row in rows if row[6] is None and newest[row[2]] != row[0]]
+    return selected, len(rows)
+
+
+def archive_preview() -> tuple[int, int]:
+    """Read-only count of ``(candidates, total rows)``; a missing store has none."""
+    with _connection() as connection:
+        if connection is None:
+            return 0, 0
+        selected, total = _archive_selection(connection)
+        return len(selected), total
+
+
+def _delete_archived(connection, selected: list[tuple]) -> None:
+    deleted = 0
+    for rowid, job_id, _source, _plan, _context, payload in selected:
+        deleted += connection.execute(
+            "DELETE FROM jobs WHERE rowid=? AND job_id=? AND payload=? AND slot IS NULL", (rowid, job_id, payload)
+        ).rowcount
+    if deleted != len(selected):
+        raise PreparationError("store_unavailable")
+
+
+def archive_rows(write: Callable[[list[dict]], object]) -> tuple[int, int]:
+    """Archive released, non-newest rows; only the operator recovery command calls this.
+
+    Inside one write transaction: select and validate, hand the stored column
+    values (rowid order) to ``write``, which must persist and verify them or
+    raise, then delete exactly those rows and commit. Returns ``(archived,
+    retained)``. ``write`` is not called when nothing is selected.
+    """
+    candidates, total = archive_preview()
+    if candidates == 0:
+        # Zero-write when nothing could be archived; a write connection would
+        # otherwise create or initialize a missing or empty store.
+        return 0, total
+    with _WRITE_LOCK, _connection(write=True) as connection:
+        selected, total = _archive_selection(connection)
+        if not selected:
+            return 0, total
+        write([dict(zip(ARCHIVE_COLUMNS, row[1:], strict=True)) for row in selected])
+        _delete_archived(connection, selected)
+        return len(selected), total - len(selected)
 
 
 def inspect(job_id: str) -> dict:

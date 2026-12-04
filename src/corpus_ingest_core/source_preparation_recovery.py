@@ -6,8 +6,11 @@ deletes or rewrites a file, or starts a worker.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
+import secrets
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -204,4 +207,133 @@ def release(
         return result
     _describe(result, released, jobs.utc_now())
     result["released"] = True
+    return result
+
+
+ARCHIVE_REFUSALS = ("invalid_request", "store_unavailable", "unsafe_path", "archive_write_failed")
+
+
+def _relative(path: Path) -> str:
+    """A managed path relative to the data directory; never an absolute path in output."""
+    try:
+        return Path(os.path.abspath(path)).relative_to(Path(os.path.abspath(storage.DATA_DIR))).as_posix()
+    except ValueError:
+        raise PreparationError("unsafe_path") from None
+
+
+def _archive_directory(*, create: bool) -> Path:
+    directory = storage.PREPARATION_JOBS_DIR / "archive"
+    _relative(directory)
+    try:
+        if jobs.safe_path(directory, directory=True) is None and create:
+            try:
+                os.mkdir(directory, 0o700)
+            except FileExistsError:
+                pass
+            if jobs.safe_path(directory, directory=True) is None:
+                raise PreparationError("unsafe_path")
+    except PreparationError as error:
+        raise PreparationError("unsafe_path" if error.reason == "unsafe_path" else "archive_write_failed") from None
+    except OSError:
+        raise PreparationError("archive_write_failed") from None
+    return directory
+
+
+def _write_bytes(descriptor: int, data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        view = view[os.write(descriptor, view) :]
+
+
+def _read_archive(path: Path) -> bytes:
+    if jobs.safe_path(path) is None:
+        raise OSError("archive file missing")
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+class _ArchiveWriter:
+    """Step 1 and 2 of a confirmed archive; called by the ledger inside its write transaction."""
+
+    def __init__(self) -> None:
+        self.file: str | None = None
+        self.sha256: str | None = None
+
+    def __call__(self, records: list[dict]) -> None:
+        directory = _archive_directory(create=True)
+        name = f"jobs-archive-{jobs.utc_now().strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(4)}.jsonl"
+        path = directory / name
+        data = b"".join(
+            json.dumps(record, ensure_ascii=True, separators=(",", ":")).encode("ascii") + b"\n" for record in records
+        )
+        created = False
+        try:
+            if jobs.safe_path(path) is not None:
+                raise FileExistsError
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(path, flags, 0o600)
+            created = True
+            try:
+                _write_bytes(descriptor, data)
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            written = _read_archive(path)
+            if written != data or [json.loads(line) for line in written.decode("ascii").splitlines()] != records:
+                raise ValueError("archive read-back differs")
+        except Exception:
+            if created:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    self.file = _relative(path)
+            raise PreparationError("archive_write_failed") from None
+        self.file = _relative(path)
+        self.sha256 = hashlib.sha256(written).hexdigest()
+
+
+def archive(*, confirm: bool = False) -> dict:
+    """Preview (default) or perform the archive of released, non-newest jobs.
+
+    Preview returns the contract's preview fields, confirm its confirmed
+    fields; both add ``refusal`` (None or one of ``ARCHIVE_REFUSALS``).
+    Nothing is written when there is nothing to archive.
+    """
+    if type(confirm) is not bool:
+        return dict(archived=0, retained=None, archive_file=None, archive_sha256=None, refusal="invalid_request")
+    if not confirm:
+        result: dict = dict(
+            candidates=0,
+            retained=0,
+            job_limit=jobs.MAX_JOBS,
+            archive_directory=None,
+            would_change=False,
+            refusal=None,
+        )
+        try:
+            result["archive_directory"] = _relative(storage.PREPARATION_JOBS_DIR / "archive")
+            try:
+                candidates, total = jobs.archive_preview()
+            except PreparationError:
+                raise PreparationError("store_unavailable") from None
+            result.update(candidates=candidates, retained=total - candidates, would_change=candidates > 0)
+            if candidates:
+                _archive_directory(create=False)
+        except PreparationError as error:
+            reason = error.reason if error.reason in ARCHIVE_REFUSALS else "store_unavailable"
+            result.update(would_change=False, refusal=reason)
+        return result
+    writer = _ArchiveWriter()
+    result = dict(archived=0, retained=None, archive_file=None, archive_sha256=None, refusal=None)
+    try:
+        archived, retained = jobs.archive_rows(writer)
+    except PreparationError as error:
+        # A file left here was verified before the ledger rolled back: keep it, name it.
+        result.update(
+            refusal=error.reason if error.reason in ARCHIVE_REFUSALS else "store_unavailable",
+            archive_file=writer.file,
+            archive_sha256=writer.sha256,
+        )
+        return result
+    result.update(archived=archived, retained=retained, archive_file=writer.file, archive_sha256=writer.sha256)
     return result
