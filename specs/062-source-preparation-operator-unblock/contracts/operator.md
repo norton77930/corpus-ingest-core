@@ -40,7 +40,7 @@ There is no acknowledgement flag and no process observation: a job that recorded
 
 After an unblock:
 
-- the newest job of the source has reason `operator_released`, so admission no longer answers `previous_outcome_unconfirmed` for that source;
+- the newest job of the source has reason `operator_released`, so admission no longer answers `previous_outcome_unconfirmed` for that source because of this job. Admission gives the same answer, independent of the ledger, when a run report of the episode exists without a ready transcript; unblock does not change that and `leftover_partial_files` does not list run reports;
 - partial-artifact blocking is unchanged; `leftover_partial_files` tells the operator what still blocks;
 - `archive` may select the row like any other finished row that does not block its source;
 - the stored row no longer shows the original failure reason. The command output shows it once, in `previous_reason`.

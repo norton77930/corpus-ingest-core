@@ -153,7 +153,7 @@ Output is one JSON object. Exit code 0 means a preview or a completed change. Ex
 | `leftover_partial_files` | File names for this episode that contain `.part`, `.old` or `.wfderive.`. They are only listed, as in release. |
 | `unblockable` | `true` only if no refusal applies. |
 | `refusal` | `null`, or one fixed reason from the table below. |
-| `would_change` | What a confirmed run would store. In a preview it equals `unblockable`. |
+| `would_change` | `true` or `false`: whether a confirmed run would change the job. In a preview it equals `unblockable`. |
 | `changed` | `true` only after a completed confirmed run. |
 | `previous_reason` | `null` in a preview. After a confirmed run, the reason the job had before the change. |
 
