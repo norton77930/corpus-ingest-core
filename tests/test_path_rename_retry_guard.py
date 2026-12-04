@@ -10,9 +10,13 @@ or ``shutil.move`` (which renames under the hood) directly.
 How a path ``.replace(`` is told from ``str.replace(``: ``str``/``bytes``
 ``replace`` always takes at least two positional arguments and
 ``datetime.replace`` takes keywords, while ``Path.replace`` takes exactly one
-positional argument. So ``<expr>.replace(<one positional>)`` with no keywords is
-a path replace, as is ``Path.replace(a, b)`` called on the class. No other
-``rename`` method exists in this codebase, so every ``.rename(...)`` counts.
+positional argument. So ``<expr>.replace(...)`` with exactly one argument, either
+positional or a lone ``target=`` keyword, is a path replace, as is
+``Path.replace(a, b)`` called on the class (also through ``pathlib.Path`` or an
+alias). Module aliases (``import os as _os``) and class aliases
+(``from pathlib import Path as P``) are followed. No other ``rename`` method
+exists in this codebase, so every ``.rename(...)`` counts. Known limits:
+``getattr(...)`` lookups and a function stored in a variable are not detected.
 
 ``PENDING_CONVERSION`` lists the sites not converted yet, as per-file counts. The
 counts must match exactly: a new direct call fails, and so does an entry a file
@@ -23,6 +27,8 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNED_DIRS = (ROOT / "src" / "corpus_ingest_core", ROOT / "scripts")
@@ -36,26 +42,69 @@ _MODULE_FUNCTIONS = {
 }
 
 
-def _is_direct_rename(call: ast.Call) -> bool:
+def _import_aliases(tree: ast.AST) -> tuple[dict[str, str], set[str]]:
+    """Names bound to the os, shutil and pathlib modules, and to the ``Path`` class.
+
+    The plain names are always included, so a bare snippet without imports is still
+    judged. Known limits: ``getattr(os, "replace")(...)`` and a function stored in a
+    variable and called later are not detected.
+    """
+    modules = {"os": "os", "shutil": "shutil", "pathlib": "pathlib"}
+    path_classes = {"Path"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in modules:
+                    modules[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module == "pathlib":
+            for alias in node.names:
+                if alias.name == "Path":
+                    path_classes.add(alias.asname or alias.name)
+    return modules, path_classes
+
+
+def _is_path_class(node: ast.expr, modules: dict[str, str], path_classes: set[str]) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in path_classes
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "Path"
+        and isinstance(node.value, ast.Name)
+        and modules.get(node.value.id) == "pathlib"
+    )
+
+
+def _has_single_path_argument(call: ast.Call) -> bool:
+    """One argument in total: positional, or a lone keyword named ``target``."""
+    if any(isinstance(arg, ast.Starred) for arg in call.args):
+        return False
+    if len(call.args) == 1 and not call.keywords:
+        return True
+    return not call.args and len(call.keywords) == 1 and call.keywords[0].arg == "target"
+
+
+def _is_direct_rename(call: ast.Call, modules: dict[str, str], path_classes: set[str]) -> bool:
     func = call.func
     if not isinstance(func, ast.Attribute):
         return False
-    owner = func.value.id if isinstance(func.value, ast.Name) else None
-    if owner in _MODULE_FUNCTIONS:
-        return func.attr in _MODULE_FUNCTIONS[owner]
+    module = modules.get(func.value.id) if isinstance(func.value, ast.Name) else None
+    if module in _MODULE_FUNCTIONS:
+        return func.attr in _MODULE_FUNCTIONS[module]
     if func.attr == "rename":
         return True
     if func.attr == "replace":
-        if owner == "Path":
+        if _is_path_class(func.value, modules, path_classes):
             return True
-        return len(call.args) == 1 and not call.keywords and not isinstance(call.args[0], ast.Starred)
+        return _has_single_path_argument(call)
     return False
 
 
 def _direct_renames(source: str) -> list[int]:
+    tree = ast.parse(source)
+    modules, path_classes = _import_aliases(tree)
     lines = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Call) and _is_direct_rename(node):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _is_direct_rename(node, modules, path_classes):
             lines.append(node.lineno)
         elif isinstance(node, ast.ImportFrom) and node.module in _MODULE_FUNCTIONS:
             if any(alias.name in _MODULE_FUNCTIONS[node.module] for alias in node.names):
@@ -104,6 +153,40 @@ def test_detector_ignores_string_and_datetime_replace():
     ]
     for snippet in ignored:
         assert not _direct_renames(snippet), snippet
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "import os as _os\n_os.replace(a, b)",
+        "import os as _os\n_os.rename(a, b)",
+        "import os as _os\n_os.renames(a, b)",
+        "import shutil as sh\nsh.move(a, b)",
+        "import pathlib\npathlib.Path.replace(a, b)",
+        "import pathlib\npathlib.Path.rename(a, b)",
+        "import pathlib as pl\npl.Path.replace(a, b)",
+        "from pathlib import Path as P\nP.replace(a, b)",
+        "from pathlib import Path as P\nP.rename(a, b)",
+        "part.replace(target=path)",
+        "part.rename(target=path)",
+    ],
+)
+def test_detector_flags_aliased_and_keyword_shapes(snippet):
+    assert _direct_renames(snippet), snippet
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "text.replace('a', 'b')",
+        "text.replace(old='a', new='b')",
+        "stamp.replace(tzinfo=None)",
+        "stamp.replace(hour=1, minute=2)",
+        "import dataclasses\ndataclasses.replace(obj, x=1)",
+    ],
+)
+def test_detector_still_ignores_non_path_replace_calls(snippet):
+    assert not _direct_renames(snippet), snippet
 
 
 def test_direct_renames_appear_only_in_the_pending_conversion_list():

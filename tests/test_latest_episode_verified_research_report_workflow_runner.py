@@ -966,6 +966,84 @@ def test_bundle_reuses_identical_digest_and_fails_closed_on_conflicting_final(mo
     assert not list((storage.RESEARCH_REPORTS_DIR / "gooaye" / "EP700").glob("*.staging"))
 
 
+def _race_publish(monkeypatch, tmp_path, *, destination_content: str):
+    """Make another writer create the destination just before the real directory replace.
+
+    The wrapper then calls the real ``Path.replace``, so the platform raises its own
+    refusal for the occupied destination (WinError 5 on Windows, ENOTEMPTY on Linux).
+    """
+    import shutil
+
+    from corpus_ingest_core import path_rename_retry, storage
+    from corpus_ingest_core.verified_research_report import (
+        assemble_verified_research_report,
+        publish_verified_research_report_bundle,
+    )
+
+    _write_completed_artifacts(monkeypatch, tmp_path)
+    assembly = assemble_verified_research_report("gooaye", "EP700", stock_query=None)
+    paths = storage.latest_episode_verified_research_report_paths("gooaye", "EP700", assembly.source_digest)
+    monkeypatch.setattr(path_rename_retry, "MAX_WAIT_SECONDS", 0.05)
+    real_replace = Path.replace
+
+    def racing_replace(self, target):
+        if self.name.startswith(".stage-") and not Path(target).exists():
+            if destination_content == "identical":
+                shutil.copytree(self, target)
+            else:
+                Path(target).mkdir(parents=True)
+                (Path(target) / "report.json").write_text(destination_content, encoding="utf-8")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", racing_replace)
+    try:
+        return paths, publish_verified_research_report_bundle(assembly)
+    except Exception as exc:
+        return paths, exc
+
+
+def test_publish_race_onto_identical_destination_reuses_it(monkeypatch, tmp_path):
+    paths, result = _race_publish(monkeypatch, tmp_path, destination_content="identical")
+
+    assert not isinstance(result, Exception), repr(result)
+    assert result.reused is True
+    assert result.bundle_dir == paths.bundle_dir
+    assert not list(paths.bundle_dir.parent.glob(".stage-*"))
+
+
+def test_publish_race_onto_different_destination_fails_closed(monkeypatch, tmp_path):
+    from corpus_ingest_core.verified_research_report import VerifiedResearchReportInputError
+
+    paths, result = _race_publish(monkeypatch, tmp_path, destination_content="conflict")
+
+    assert isinstance(result, VerifiedResearchReportInputError)
+    assert "conflicts after publish race" in str(result)
+    assert not list(paths.bundle_dir.parent.glob(".stage-*"))
+
+
+def test_publish_refusal_without_destination_reports_publish_failed(monkeypatch, tmp_path):
+    from corpus_ingest_core import storage
+    from corpus_ingest_core.verified_research_report import (
+        VerifiedResearchReportInputError,
+        assemble_verified_research_report,
+        publish_verified_research_report_bundle,
+    )
+
+    _write_completed_artifacts(monkeypatch, tmp_path)
+    assembly = assemble_verified_research_report("gooaye", "EP700", stock_query=None)
+    paths = storage.latest_episode_verified_research_report_paths("gooaye", "EP700", assembly.source_digest)
+
+    def refuse_replace(self, target):
+        raise OSError("refused")
+
+    monkeypatch.setattr(Path, "replace", refuse_replace)
+
+    with pytest.raises(VerifiedResearchReportInputError, match="publish failed: OSError"):
+        publish_verified_research_report_bundle(assembly)
+    assert not paths.bundle_dir.exists()
+    assert not list(paths.bundle_dir.parent.glob(".stage-*"))
+
+
 def test_bundle_reuses_legacy_canonical_manifest_source_paths(monkeypatch, tmp_path):
     """Core-derived relative and canonical source strings denote one bundle."""
     import os

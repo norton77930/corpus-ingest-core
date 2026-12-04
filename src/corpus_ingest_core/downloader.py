@@ -86,7 +86,11 @@ def _write_stream_to_file(response, target_path: Path, url: str) -> None:
         part_path.unlink(missing_ok=True)
         raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
-    replace_with_retry(part_path, target_path)
+    try:
+        replace_with_retry(part_path, target_path)
+    except OSError as exc:
+        part_path.unlink(missing_ok=True)
+        raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
 
 def _asset_for_existing_file(episode, target_path: Path, content_type: str | None = None) -> AudioAsset:

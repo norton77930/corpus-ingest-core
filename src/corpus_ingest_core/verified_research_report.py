@@ -1245,7 +1245,14 @@ def _bundle_from_paths(
 
 
 def _destination_exists_error(exc: OSError) -> bool:
-    return exc.errno == errno.EEXIST or getattr(exc, "winerror", None) == 183 or isinstance(exc, FileExistsError)
+    # Replacing a directory onto an existing non-empty one is refused as ENOTEMPTY on
+    # POSIX and as ERROR_ACCESS_DENIED (5) on Windows; the caller still requires the
+    # destination to exist, so a refusal with no destination stays a publish failure.
+    return (
+        exc.errno in (errno.EEXIST, errno.ENOTEMPTY)
+        or getattr(exc, "winerror", None) in (5, 183)
+        or isinstance(exc, FileExistsError)
+    )
 
 
 def _remove_owned_staging_dir(path: Path) -> None:
