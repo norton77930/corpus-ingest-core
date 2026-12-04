@@ -164,64 +164,115 @@ def _write_stock_lens(
     return paths
 
 
+SEMANTIC_TRANSCRIPT_TITLE = "EP672 title"
+REVIEW_FILENAME = "20260702-000848__gooaye__EP672.semantic-review.json"
+
+
+def _semantic_summary_text(*, body_extra="", synthesis_line=None, failing=False):
+    return "\n".join(
+        [
+            "# Gooaye 股癌 - EP672 Semantic Summary",
+            "",
+            "## Metadata",
+            "",
+            "- Podcast ID: gooaye",
+            "- Episode: EP672",
+            "- Summary mode: semantic-llm",
+            "- Provider: openai-compatible",
+            "- Model: GB10",
+            "",
+            "## Synthesis",
+            "",
+            synthesis_line or "Reviewed semantic summary says 台積電產能限制延長 AI cycle [00:26:35 - 00:27:04].",
+            body_extra,
+            "",
+            "## Chunk Summaries",
+            "",
+            "raw-ish chunk detail that must not enter synthesis prompt",
+            # A traceback makes the deterministic review evaluate to "failed".
+            "Traceback (most recent call last):" if failing else "",
+        ]
+    )
+
+
+def _write_authentic_review(review_dir, summary_path, *, filename=REVIEW_FILENAME):
+    from corpus_ingest_core.semantic_review_artifact import semantic_review_payload
+
+    payload, evaluation = semantic_review_payload(
+        podcast_id="gooaye",
+        episode_ref="EP672",
+        semantic_summary_path=summary_path,
+        semantic_summary_bytes=summary_path.read_bytes(),
+    )
+    review_dir.mkdir(parents=True, exist_ok=True)
+    review_path = review_dir / filename
+    review_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return review_path, evaluation.review_status
+
+
 def _write_semantic_context(
     monkeypatch,
     tmp_path,
     *,
     review_status="passed",
     body_extra="",
+    write_review=True,
 ):
+    """Write a canonical transcript, its title-bound summary and an authentic review."""
+
     import corpus_ingest_core.stock_lens_synthesis as synthesis
     from corpus_ingest_core import storage
 
-    monkeypatch.setattr(storage, "SUMMARIES_DIR", tmp_path / "summaries", raising=False)
-    monkeypatch.setattr(
-        synthesis,
-        "SEMANTIC_REVIEW_REPORTS_DIR",
-        tmp_path / "evals" / "research-llm-smoke" / "reports",
-        raising=False,
-    )
-    summary_path = tmp_path / "summaries" / "gooaye" / "EP672__EP672.semantic.md"
-    summary_path.parent.mkdir(parents=True, exist_ok=True)
-    summary_path.write_text(
-        "\n".join(
-            [
-                "# Gooaye 股癌 - EP672 Semantic Summary",
-                "",
-                "## Metadata",
-                "",
-                "- Podcast ID: gooaye",
-                "- Episode: EP672",
-                "- Summary mode: semantic-llm",
-                "- Provider: openai-compatible",
-                "- Model: GB10",
-                "",
-                "## Synthesis",
-                "",
-                "Reviewed semantic summary says 台積電產能限制延長 AI cycle [00:26:35 - 00:27:04].",
-                body_extra,
-                "",
-                "## Chunk Summaries",
-                "",
-                "raw-ish chunk detail that must not enter synthesis prompt",
-            ]
-        ),
-        encoding="utf-8",
-    )
     review_dir = tmp_path / "evals" / "research-llm-smoke" / "reports"
-    review_dir.mkdir(parents=True, exist_ok=True)
-    review_path = review_dir / "20260702-000848__gooaye__EP672.semantic-review.json"
-    review_path.write_text(
+    monkeypatch.setattr(storage, "SUMMARIES_DIR", tmp_path / "summaries", raising=False)
+    monkeypatch.setattr(storage, "TRANSCRIPTS_DIR", tmp_path / "transcripts", raising=False)
+    monkeypatch.setattr(synthesis, "SEMANTIC_REVIEW_REPORTS_DIR", review_dir, raising=False)
+
+    transcript = storage.transcript_asset_paths("gooaye", "EP672", SEMANTIC_TRANSCRIPT_TITLE)
+    transcript.json_path.parent.mkdir(parents=True, exist_ok=True)
+    transcript.json_path.write_text(
         json.dumps(
             {
-                "review_status": review_status,
-                "semantic_summary_path": str(summary_path),
+                "podcast_id": "gooaye",
+                "episode_ref": "EP672",
+                "title": SEMANTIC_TRANSCRIPT_TITLE,
+                "segment_count": 1,
+                "completed": True,
+                "segments": [{"id": 1, "start": 0, "end": 1, "text": "fixture"}],
             },
             ensure_ascii=False,
         ),
         encoding="utf-8",
     )
+    transcript.text_path.write_text("fixture", encoding="utf-8")
+    transcript.srt_path.write_text("fixture", encoding="utf-8")
+
+    summary_path = storage.semantic_summary_asset_path("gooaye", "EP672", SEMANTIC_TRANSCRIPT_TITLE)
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(
+        _semantic_summary_text(body_extra=body_extra, failing=review_status == "failed"),
+        encoding="utf-8",
+    )
+    review_path = None
+    if write_review:
+        review_path, evaluated_status = _write_authentic_review(review_dir, summary_path)
+        assert evaluated_status == review_status
     return summary_path, review_path
+
+
+def _run_with_semantic_context(monkeypatch, provider):
+    import corpus_ingest_core.stock_lens_synthesis as synthesis
+
+    monkeypatch.setattr(synthesis, "_build_provider", lambda **kwargs: provider)
+    result = synthesis.generate_stock_lens_synthesis_report(
+        "gooaye",
+        "台積電",
+        confirm=True,
+        force=True,
+        api_cost_ack=ACK,
+        include_semantic_context=True,
+    )
+    return json.loads(result.synthesis_json_path.read_text(encoding="utf-8")), provider.messages[0][1]["content"]
 
 
 def test_stock_lens_synthesis_dry_run_requires_ack_and_writes_nothing(monkeypatch, tmp_path):
@@ -366,6 +417,8 @@ def test_stock_lens_synthesis_can_include_reviewed_semantic_context(monkeypatch,
     assert payload["llm_input_boundary"] == ("phase-6f-stock-lens-json-plus-reviewed-semantic-summary")
     assert payload["source_semantic_context"][0]["episode_ref"] == "EP672"
     assert payload["source_semantic_context"][0]["review_status"] == "passed"
+    # The fixture is written in text mode, so it is CRLF on disk on Windows.
+    assert "\r" not in payload["source_semantic_context"][0]["content"]
     assert "Reviewed semantic summary says 台積電產能限制延長 AI cycle" in prompt_text
     assert "reviewed_semantic_context" in prompt_text
     assert "## Chunk Summaries" not in prompt_text
@@ -421,6 +474,60 @@ def test_stock_lens_synthesis_semantic_context_truncates_with_warning(monkeypatc
     assert len(context_text) <= 120
     assert "[semantic context truncated]" in context_text
     assert any("semantic context truncated" in warning for warning in payload["warnings"])
+
+
+def test_stock_lens_synthesis_semantic_context_rejects_forged_passed_review(monkeypatch, tmp_path):
+    _write_stock_lens(monkeypatch, tmp_path)
+    summary_path, _ = _write_semantic_context(monkeypatch, tmp_path, write_review=False)
+    review_dir = tmp_path / "evals" / "research-llm-smoke" / "reports"
+    review_dir.mkdir(parents=True, exist_ok=True)
+    (review_dir / REVIEW_FILENAME).write_text(
+        json.dumps({"review_status": "passed", "semantic_summary_path": str(summary_path)}),
+        encoding="utf-8",
+    )
+
+    payload, prompt_text = _run_with_semantic_context(monkeypatch, FakeSynthesisProvider())
+
+    assert payload["source_semantic_context"] == []
+    assert "semantic review not passed: EP672" in payload["warnings"]
+    assert "Reviewed semantic summary says" not in prompt_text
+
+
+def test_stock_lens_synthesis_semantic_context_rejects_review_of_older_summary(monkeypatch, tmp_path):
+    _write_stock_lens(monkeypatch, tmp_path)
+    summary_path, _ = _write_semantic_context(monkeypatch, tmp_path)
+    summary_path.write_text(
+        _semantic_summary_text(
+            synthesis_line="Regenerated summary text that was never reviewed [00:00:01 - 00:00:02]."
+        ),
+        encoding="utf-8",
+    )
+
+    payload, prompt_text = _run_with_semantic_context(monkeypatch, FakeSynthesisProvider())
+
+    assert payload["source_semantic_context"] == []
+    assert "semantic review not passed: EP672" in payload["warnings"]
+    assert "Regenerated summary text" not in prompt_text
+
+
+def test_stock_lens_synthesis_semantic_context_reads_only_canonical_reviewed_summary(monkeypatch, tmp_path):
+    _write_stock_lens(monkeypatch, tmp_path)
+    summary_path, review_path = _write_semantic_context(monkeypatch, tmp_path)
+    # A stale same-episode summary that sorts before the canonical title-bound file.
+    stale_path = summary_path.with_name("EP672__0-old-title.semantic.md")
+    stale_path.write_text(
+        _semantic_summary_text(synthesis_line="Stale non-canonical summary [00:00:01 - 00:00:02]."),
+        encoding="utf-8",
+    )
+
+    payload, prompt_text = _run_with_semantic_context(monkeypatch, FakeSynthesisProvider())
+
+    context = payload["source_semantic_context"][0]
+    assert context["semantic_summary_path"] == str(summary_path)
+    assert context["semantic_review_path"] == str(review_path)
+    assert context["review_status"] == "passed"
+    assert "Reviewed semantic summary says 台積電產能限制延長 AI cycle" in prompt_text
+    assert "Stale non-canonical summary" not in prompt_text
 
 
 def test_stock_lens_synthesis_debug_output_writes_success_response(monkeypatch, tmp_path):
@@ -720,6 +827,39 @@ def test_stock_lens_synthesis_rejects_trade_advice_patterns(monkeypatch, tmp_pat
     )
 
     with pytest.raises(StockLensSynthesisInputError, match="investment advice"):
+        synthesis.generate_stock_lens_synthesis_report(
+            "gooaye",
+            "台積電",
+            confirm=True,
+            api_cost_ack=ACK,
+        )
+
+
+@pytest.mark.parametrize(
+    ("response", "guard"),
+    [
+        # Caught only by the shared report_safety guard, not the local list.
+        ("建議買入台積電。", "trade_action"),
+        ("台積電值得買。", "trade_action"),
+        ("推薦買台積電。", "trade_action"),
+        ("賣台積電。", "trade_action"),
+        ("This offers a guaranteed return.", "guaranteed_return"),
+        # The module-local disclaimer strip is a fixed phrase, not a wildcard.
+        ("No doubt this delivers guaranteed returns.", "guaranteed_return"),
+    ],
+)
+def test_stock_lens_synthesis_rejects_advice_caught_by_shared_guard(monkeypatch, tmp_path, response, guard):
+    import corpus_ingest_core.stock_lens_synthesis as synthesis
+    from corpus_ingest_core.errors import StockLensSynthesisInputError
+
+    _write_stock_lens(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        synthesis,
+        "_build_provider",
+        lambda **kwargs: FakeSynthesisProvider(response),
+    )
+
+    with pytest.raises(StockLensSynthesisInputError, match=f"investment advice. matched_guard={guard}$"):
         synthesis.generate_stock_lens_synthesis_report(
             "gooaye",
             "台積電",

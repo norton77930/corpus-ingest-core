@@ -21,8 +21,10 @@ from .local_env_names import (
     read_env,
 )
 from .models import StockLensSynthesisResult
-from .report_safety import strip_safety_disclaimers
+from .report_safety import matched_investment_advice_guard, strip_safety_disclaimers
+from .semantic_review_artifact import inspect_semantic_review
 from .semantic_summarizer import SEMANTIC_API_COST_ACK
+from .semantic_summary_identity import canonical_semantic_summary_path
 from .storage import EVALS_RESEARCH_SMOKE_REPORTS_DIR as SEMANTIC_REVIEW_REPORTS_DIR
 from .summary_profiles import FINANCE
 
@@ -37,7 +39,8 @@ RISKS = [
     "Calls an external LLM API",
     "May incur API cost risk",
     "Uses only Phase 6F stock lens JSON as LLM input",
-    "Does not use raw transcript text or semantic summary files",
+    "Does not use raw transcript text",
+    "Reads a semantic summary only when explicitly enabled and its current content has a passed review",
     "Does not fetch external market data",
 ]
 
@@ -76,6 +79,13 @@ PROHIBITED_ADVICE_PATTERNS = [
     ),
     ("guaranteed_return", re.compile(r"保證報酬")),
 ]
+# A fixed disclaimer form the shared report_safety stripper does not remove.
+# Deliberately a fixed phrase, not a wildcard: "No doubt this delivers
+# guaranteed returns" must still be rejected.
+_LOCAL_SAFETY_DISCLAIMER_PATTERN = re.compile(
+    r"\bno\s+(?:price\s+targets?|target\s+prices?)\s+or\s+guaranteed\s+returns?\b",
+    re.IGNORECASE,
+)
 
 
 def generate_stock_lens_synthesis_report(
@@ -389,7 +399,7 @@ def _semantic_context_for_source(
             warnings.append("semantic context truncated because max chars was reached")
             break
 
-        summary_path = _find_semantic_summary_path(podcast_id, episode_ref)
+        summary_path = canonical_semantic_summary_path(podcast_id, episode_ref)
         if summary_path is None:
             warnings.append(f"semantic summary missing: {episode_ref}")
             continue
@@ -397,19 +407,38 @@ def _semantic_context_for_source(
         review_path: Path | None = None
         review_status = "not_required"
         if require_semantic_review:
-            review_payload, review_path, review_warning = _latest_semantic_review(
+            # Admission is bound to the exact bytes the authentic review evaluated;
+            # the prompt text comes from those same bytes, never a second read.
+            inspection = inspect_semantic_review(
                 podcast_id,
                 episode_ref,
+                semantic_summary_path=summary_path,
+                review_reports_dir=SEMANTIC_REVIEW_REPORTS_DIR,
             )
-            if review_warning:
-                warnings.append(review_warning)
+            if inspection.summary_status != "available" or inspection.summary_bytes is None:
+                warnings.append(f"semantic summary missing: {episode_ref}")
                 continue
-            review_status = str(review_payload.get("review_status", "")).strip()
-            if review_status != "passed":
+            if inspection.review_status == "missing":
+                warnings.append(f"semantic review missing: {episode_ref}")
+                continue
+            if inspection.review_status != "passed":
                 warnings.append(f"semantic review not passed: {episode_ref}")
                 continue
+            summary_bytes = inspection.summary_bytes
+            review_path = inspection.review_path
+            review_status = inspection.review_status
+        else:
+            try:
+                summary_bytes = summary_path.read_bytes()
+            except FileNotFoundError:
+                warnings.append(f"semantic summary missing: {episode_ref}")
+                continue
+            except OSError as exc:
+                raise StockLensSynthesisInputError(
+                    f"Could not read the semantic summary context: {summary_path}"
+                ) from exc
 
-        content, extraction_warnings = _extract_semantic_context(summary_path)
+        content, extraction_warnings = _extract_semantic_context(summary_bytes, summary_path)
         warnings.extend(f"semantic context {episode_ref}: {warning}" for warning in extraction_warnings)
         if not content:
             warnings.append(f"semantic context empty: {episode_ref}")
@@ -455,38 +484,12 @@ def _episode_refs_from_source(payload: dict[str, Any]) -> list[str]:
     return refs
 
 
-def _find_semantic_summary_path(podcast_id: str, episode_ref: str) -> Path | None:
-    summary_dir = storage.SUMMARIES_DIR / storage.title_slug(podcast_id, "podcast")
-    safe_ref = storage.title_slug(episode_ref, "episode")
-    matches = sorted(summary_dir.glob(f"{safe_ref}__*.semantic.md"))
-    if not matches:
-        return None
-    return matches[0]
-
-
-def _latest_semantic_review(
-    podcast_id: str,
-    episode_ref: str,
-) -> tuple[dict[str, Any], Path | None, str | None]:
-    safe_podcast = storage.title_slug(podcast_id, "podcast")
-    safe_episode = storage.title_slug(episode_ref, "episode")
-    matches = sorted(SEMANTIC_REVIEW_REPORTS_DIR.glob(f"*__{safe_podcast}__{safe_episode}.semantic-review.json"))
-    if not matches:
-        return {}, None, f"semantic review missing: {episode_ref}"
-    review_path = matches[-1]
+def _extract_semantic_context(summary_bytes: bytes, summary_path: Path) -> tuple[str, list[str]]:
     try:
-        payload = json.loads(review_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}, review_path, f"semantic review unreadable: {episode_ref}"
-    if not isinstance(payload, dict):
-        return {}, review_path, f"semantic review unsupported: {episode_ref}"
-    return payload, review_path, None
-
-
-def _extract_semantic_context(summary_path: Path) -> tuple[str, list[str]]:
-    try:
-        text = summary_path.read_text(encoding="utf-8")
-    except OSError as exc:
+        # The review is bound to the bytes; the prompt gets the text a text-mode
+        # read would give, so a CRLF file on Windows does not spend the budget on CRs.
+        text = summary_bytes.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as exc:
         raise StockLensSynthesisInputError(f"Could not read the semantic summary context: {summary_path}") from exc
 
     before_chunks = re.split(r"(?im)^##\s+Chunk Summaries\s*$", text, maxsplit=1)[0]
@@ -555,6 +558,11 @@ def _messages_for_source(compact_source: dict[str, Any]) -> list[dict[str, str]]
 def _raise_for_prohibited_output(text: str) -> None:
     review_text = strip_safety_disclaimers(text)
     matched_guard = _matched_prohibited_guard(review_text)
+    if matched_guard is None:
+        # The shared guard catches wording the local list misses; the local list
+        # stays because the shared guard is narrower elsewhere (e.g. English
+        # buy/sell/hold only in command position).
+        matched_guard = matched_investment_advice_guard(_LOCAL_SAFETY_DISCLAIMER_PATTERN.sub(" ", text))
     if matched_guard is not None:
         raise StockLensSynthesisInputError(
             f"LLM output appears to contain prohibited investment advice. matched_guard={matched_guard}"
