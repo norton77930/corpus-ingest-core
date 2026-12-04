@@ -1,6 +1,6 @@
 # Implementation Plan: Operator unblock of a source whose last preparation failed
 
-Branch: spec-062-source-preparation-unblock | Date: 2026-12-04 | Spec: [spec.md](spec.md) | Status: Approved; implementation in progress
+Branch: spec-062-source-preparation-unblock | Date: 2026-12-04 | Spec: [spec.md](spec.md) | Status: Approved; implemented and merged; local verification complete; a confirmed unblock on real data is left to the operator
 
 ## Summary
 

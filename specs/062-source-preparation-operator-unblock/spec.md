@@ -1,6 +1,6 @@
 # Feature Specification: Operator unblock of a source whose last preparation failed
 
-Date: 2026-12-04 | Status: Approved 2026-12-04; implementation in progress | Branch: spec-062-source-preparation-unblock
+Date: 2026-12-04 | Status: Approved 2026-12-04; implemented and merged; local verification complete; a confirmed unblock on real data is left to the operator | Branch: spec-062-source-preparation-unblock
 
 ## Context
 

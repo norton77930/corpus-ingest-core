@@ -221,11 +221,14 @@ def rebuild_cache(
     """掃描既有 artifacts 並重建 SQLite metadata cache。"""
 
     resolved_path = initialize_cache(db_path)
-    episode_keys = _discover_episode_keys(podcast_id)
+    episode_keys, ignored_artifacts = _discover_episode_keys(podcast_id)
     indexed_episode_count = 0
     skipped_episode_count = 0
     problems: list[str] = []
-    warnings: list[str] = []
+    warnings: list[str] = [
+        f"ignored artifact with an unsafe episode ref: {ignored_podcast_id}/{file_name}"
+        for ignored_podcast_id, file_name in sorted(ignored_artifacts)
+    ]
 
     for discovered_podcast_id, episode_ref in sorted(episode_keys):
         try:
@@ -579,8 +582,13 @@ def _replace_mentions(
     )
 
 
-def _discover_episode_keys(podcast_id: str | None) -> set[tuple[str, str]]:
+def _discover_episode_keys(
+    podcast_id: str | None,
+) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    """Return the episode keys found on disk and the artifacts whose ref is unsafe."""
+
     keys: set[tuple[str, str]] = set()
+    ignored_artifacts: set[tuple[str, str]] = set()
     # Seeds are listed once per podcast for this discovery pass only.
     known_refs_by_podcast: dict[str, frozenset[str]] = {}
     candidate_roots = [
@@ -601,9 +609,13 @@ def _discover_episode_keys(podcast_id: str | None) -> set[tuple[str, str]]:
             known_refs = known_refs_by_podcast[podcast_dir.name]
             for path in podcast_dir.iterdir():
                 episode_ref = _episode_ref_from_artifact_name(path.name, known_refs)
-                if episode_ref is not None:
+                if episode_ref is None:
+                    continue
+                if storage.is_safe_episode_ref(episode_ref):
                     keys.add((podcast_dir.name, episode_ref))
-    return keys
+                else:
+                    ignored_artifacts.add((podcast_dir.name, path.name))
+    return keys, ignored_artifacts
 
 
 _ARTIFACT_NAME_SUFFIXES = (".json", ".md", ".srt", ".txt")

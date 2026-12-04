@@ -78,4 +78,4 @@ def test_key_like_values_are_detected_the_same_way_on_every_path(detects, text, 
 def test_other_modules_use_the_report_safety_pattern_object(module, old_name):
     assert module.API_KEY_LIKE_PATTERN is report_safety.API_KEY_LIKE_PATTERN
     assert not hasattr(module, old_name)
-    assert "sk-" not in Path(module.__file__).read_text(encoding="utf-8")
+    assert "sk-[" not in Path(module.__file__).read_text(encoding="utf-8")

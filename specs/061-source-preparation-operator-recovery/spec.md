@@ -1,6 +1,6 @@
 # Feature Specification: Source preparation operator recovery
 
-Date: 2026-12-04 | Status: Approved 2026-12-04; implementation in progress | Branch: spec-061-preparation-job-operator-release
+Date: 2026-12-04 | Status: Approved 2026-12-04; implemented and merged; local verification complete | Branch: spec-061-preparation-job-operator-release
 
 ## Context
 

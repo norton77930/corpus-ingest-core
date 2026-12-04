@@ -75,7 +75,10 @@ def _write_stream_to_file(response, target_path: Path, url: str) -> None:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     part_path = target_path.with_suffix(target_path.suffix + ".part")
     if part_path.exists():
-        part_path.unlink()
+        try:
+            part_path.unlink()
+        except OSError as exc:
+            raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
     try:
         with part_path.open("wb") as output:
@@ -83,14 +86,23 @@ def _write_stream_to_file(response, target_path: Path, url: str) -> None:
                 if chunk:
                     output.write(chunk)
     except (requests.RequestException, OSError) as exc:
-        part_path.unlink(missing_ok=True)
+        _remove_part_quietly(part_path)
         raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
     try:
         replace_with_retry(part_path, target_path)
     except OSError as exc:
-        part_path.unlink(missing_ok=True)
+        _remove_part_quietly(part_path)
         raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
+
+
+def _remove_part_quietly(part_path: Path) -> None:
+    """Best-effort cleanup; a removal failure must not replace the download failure being raised."""
+
+    try:
+        part_path.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 def _asset_for_existing_file(episode, target_path: Path, content_type: str | None = None) -> AudioAsset:
