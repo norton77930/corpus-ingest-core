@@ -2,9 +2,11 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import sqlite3
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -1076,6 +1078,52 @@ def test_confirmed_unblock_repeats_checks_after_a_newer_job_of_the_source(tmp_da
     assert jobs.source_history(key("111111111"))["job_id"] == newer[0]
 
 
+def test_confirmed_unblock_of_a_row_deleted_after_the_preview_read_reports_no_stale_fields(tmp_data_dirs, monkeypatch):
+    job_id = finished("111111111")
+    module = recovery()
+    listing = module.leftover_partial_files
+
+    def delete_between_read_and_write(job):
+        with sqlite3.connect(store(tmp_data_dirs)) as connection:
+            connection.execute("DELETE FROM jobs WHERE job_id=?", (job_id,))
+        return listing(job)
+
+    monkeypatch.setattr(module, "leftover_partial_files", delete_between_read_and_write)
+    result = module.unblock(job_id, confirm=True)
+    assert result == dict(
+        job_id=job_id,
+        status=None,
+        reason=None,
+        slot_state=None,
+        updated_at=None,
+        newest_of_source=None,
+        leftover_partial_files=None,
+        unblockable=False,
+        refusal="not_found",
+        would_change=False,
+        changed=False,
+        previous_reason=None,
+    )
+    assert stored_row(tmp_data_dirs, job_id) is None
+
+
+def test_unknown_transaction_reason_maps_to_store_unavailable_and_describes_the_reread_row(tmp_data_dirs, monkeypatch):
+    job_id = finished("111111111", "plan_changed")
+
+    def refuse(_job_id):
+        raise recovery().PreparationError("something_else")
+
+    monkeypatch.setattr(ledger(), "operator_unblock", refuse)
+    before = stored_row(tmp_data_dirs, job_id)
+    result = recovery().unblock(job_id, confirm=True)
+    assert result["refusal"] == "store_unavailable" and result["changed"] is False
+    assert result["unblockable"] is False and result["would_change"] is False and result["previous_reason"] is None
+    assert (result["status"], result["reason"], result["slot_state"]) == ("failed", "plan_changed", "released")
+    assert result["updated_at"] == before[5]["updated_at"] and result["newest_of_source"] is True
+    assert result["leftover_partial_files"] == []
+    assert stored_row(tmp_data_dirs, job_id) == before
+
+
 def test_unblock_then_archive_frees_a_full_store_of_blocking_rows(tmp_data_dirs, monkeypatch):
     jobs = ledger()
     sources = ("111111111", "222222222", "333333333", "444444444")
@@ -1117,7 +1165,15 @@ def test_cli_unblock_preview_confirm_and_refusals(tmp_data_dirs, capsys):
     code, out, done = _run(capsys, ["unblock", job_id, "--confirm"])
     assert code == 0 and done["changed"] is True and done["previous_reason"] == "plan_changed"
     assert done["reason"] == "operator_released" and jobs.load(job_id)["reason"] == "operator_released"
-    for secret in (job["owner_token"], job["plan"]["plan_id"], job["canonical_url"], str(tmp_data_dirs)):
+    data_dir = str(tmp_data_dirs)
+    # JSON doubles backslashes, so a Windows path only shows up in its escaped form.
+    for secret in (
+        job["owner_token"],
+        job["plan"]["plan_id"],
+        job["canonical_url"],
+        data_dir,
+        data_dir.replace("\\", "\\\\"),
+    ):
         assert secret not in out
     assert "plan" not in done
     after = snapshot(tmp_data_dirs)
@@ -1137,3 +1193,45 @@ def test_cli_unblock_missing_store_creates_nothing(tmp_data_dirs, capsys):
     code, _, missing = _run(capsys, ["unblock", "a" * 32, "--confirm"])
     assert code == 1 and missing["refusal"] == "not_found"
     assert not (tmp_data_dirs / "preparation-jobs").exists()
+
+
+def _failed_source_with_cjk_leftover(monkeypatch):
+    from corpus_ingest_core import storage
+
+    job_id = failed_submission(monkeypatch)
+    paths = storage.transcript_asset_paths("x-demo", "123456789", "Demo")
+    paths.json_path.parent.mkdir(parents=True, exist_ok=True)
+    leftover = paths.text_path.with_name(paths.text_path.stem + "\u5b57\u5e55.txt.part")
+    leftover.write_bytes(b"preserve")
+    return job_id, leftover.name
+
+
+def _run_unblock_on_stream(monkeypatch, encoding, job_id):
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", stream)
+    code = _cli().main(["unblock", job_id, "--confirm"])
+    stream.flush()
+    return code, raw.getvalue()
+
+
+def test_cli_unblock_prints_one_json_object_on_a_stream_that_cannot_encode_a_file_name(configured_source, monkeypatch):
+    job_id, name = _failed_source_with_cjk_leftover(monkeypatch)
+    assert recovery().leftover_partial_files(ledger().load(job_id)) == [name]
+    code, written = _run_unblock_on_stream(monkeypatch, "cp1252", job_id)
+    assert code == 0
+    printed = written.decode("cp1252")
+    assert name not in printed and r"\u5b57" in printed
+    result = json.loads(printed)
+    assert result["changed"] is True and result["previous_reason"] == "execution_failed"
+    assert result["leftover_partial_files"] == [name]
+    assert stored_row(configured_source, job_id)[5]["reason"] == "operator_released"
+
+
+def test_cli_unblock_keeps_non_ascii_unescaped_on_a_stream_that_can_encode_it(configured_source, monkeypatch):
+    job_id, name = _failed_source_with_cjk_leftover(monkeypatch)
+    code, written = _run_unblock_on_stream(monkeypatch, "utf-8", job_id)
+    assert code == 0
+    printed = written.decode("utf-8")
+    assert name in printed and r"\u" not in printed
+    assert json.loads(printed)["leftover_partial_files"] == [name]

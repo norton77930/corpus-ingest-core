@@ -1,4 +1,4 @@
-"""Operator-only, dry-run-first recovery of preparation jobs (SPEC061).
+"""Operator-only, dry-run-first recovery of preparation jobs (SPEC061; unblock added by SPEC062).
 
 No MCP tool, Skill or worker calls this module. It never ends a process,
 deletes or rewrites a file, or starts a worker.
@@ -269,14 +269,17 @@ def unblock(job_id: object, *, confirm: bool = False) -> dict:
     try:
         changed, previous = jobs.operator_unblock(job_id)
     except PreparationError as error:
-        result["refusal"] = error.reason if error.reason in UNBLOCK_REFUSALS else "store_unavailable"
+        refusal = error.reason if error.reason in UNBLOCK_REFUSALS else "store_unavailable"
         try:
             job, newest = jobs.unblock_state(job_id)
         except PreparationError:
             job = None
-        if job is not None:
-            # Describe the state the transaction refused, not the earlier preview read.
-            _describe_unblock(result, job, newest)
+        if job is None:
+            # Nothing can be read now, so none of the earlier preview read may remain.
+            return _unblock_result(job_id, refusal)
+        result["refusal"] = refusal
+        # Describe the state the transaction refused, not the earlier preview read.
+        _describe_unblock(result, job, newest)
         return result
     _describe_unblock(result, changed, changed)
     result.update(changed=True, previous_reason=previous)

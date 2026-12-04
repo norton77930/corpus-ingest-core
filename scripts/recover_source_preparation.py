@@ -1,4 +1,4 @@
-"""Operator-only recovery of source preparation jobs; preview unless --confirm (SPEC061)."""
+"""Operator-only recovery of source preparation jobs; preview unless --confirm (SPEC061; unblock added by SPEC062)."""
 
 from __future__ import annotations
 
@@ -27,6 +27,18 @@ def _archive(args: argparse.Namespace) -> dict:
 
 def _unblock(args: argparse.Namespace) -> dict:
     return recovery.unblock(args.job_id, confirm=args.confirm)
+
+
+def _print_result(result: dict) -> None:
+    """Print the result as one JSON object; escape non-ASCII when the stream's code page cannot encode it.
+
+    A confirmed command has already changed the ledger by now, and its output is the
+    only place the one-time ``previous_reason`` is shown, so it must not be lost.
+    """
+    try:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    except UnicodeEncodeError:
+        print(json.dumps(result, ensure_ascii=True, indent=2))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     result = args.handler(args)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    _print_result(result)
     return 1 if result.get("refusal") is not None else 0
 
 

@@ -126,3 +126,22 @@ def test_added_links_to_the_spec062_package_resolve():
             checked += 1
             assert (path.parent / target).resolve().is_file(), (name, target)
     assert checked >= 8
+
+
+def test_spec061_fr005_carries_a_spec062_note_that_unblock_also_stores_operator_released():
+    [line] = _lines_containing(SPEC061_SPEC, "**FR-005**")
+    assert "Amended by SPEC062" in line and "operator_released" in line and "unblock" in line
+    assert FEATURE_DIR_NAME in line
+
+
+def test_skill_response_contract_lists_operator_released_among_the_status_reasons():
+    path = ROOT / ".agents/skills/source-preparation/references/response-contract.md"
+    [line] = _lines_containing(path, "Reasons accepted/processing/")
+    assert "operator_released" in line.split("Reasons", 1)[1].split("Stage", 1)[0]
+
+
+def test_recovery_doc_says_a_hand_edited_attention_required_row_with_a_released_slot_has_no_command():
+    section = _section(_read(PROCEDURE), "Unblock a source")
+    [line] = [line for line in section.splitlines() if "hand-edited" in line]
+    for term in ("attention_required", "released slot", "`not_blocking`", "`slot_not_held`", "no operator command"):
+        assert term in line, term
