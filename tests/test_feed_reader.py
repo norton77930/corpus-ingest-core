@@ -88,6 +88,26 @@ def test_list_episodes_respects_limit(monkeypatch):
     assert [episode.episode_ref for episode in episodes] == ["EP672", "EP671"]
 
 
+@pytest.mark.parametrize(
+    ("title", "expected_ref"),
+    [
+        ("EP679又新高拉", "EP679"),
+        ("又新高拉EP679 | x", "EP679"),
+        ("EP679 | x", "EP679"),
+        ("EP679abc", "item-1"),
+        ("XEP679", "item-1"),
+    ],
+)
+def test_episode_ref_is_found_next_to_cjk_but_not_inside_ascii_words(monkeypatch, title, expected_ref):
+    from corpus_ingest_core import feed_reader
+
+    monkeypatch.setattr(feed_reader.feedparser, "parse", lambda _url: _fake_feed([_entry(title)]))
+
+    episodes = feed_reader.list_episodes("gooaye", limit=1)
+
+    assert episodes[0].episode_ref == expected_ref
+
+
 def test_get_episode_supports_latest_and_case_insensitive_lookup(monkeypatch):
     from corpus_ingest_core import feed_reader
 

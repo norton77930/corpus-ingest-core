@@ -253,7 +253,8 @@ def _normalize_segments(raw_segments: Any) -> list[dict[str, Any]]:
         try:
             start = float(segment["start"])
             end = float(segment["end"])
-            text = str(segment.get("text", "")).strip()
+            raw_text = segment.get("text", "")
+            text = ("" if raw_text is None else str(raw_text)).strip()
         except (KeyError, TypeError, ValueError) as exc:
             raise TranscriptParseError("A transcript segment is missing start, end, or text.") from exc
         segments.append(

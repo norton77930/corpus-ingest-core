@@ -410,6 +410,20 @@ def test_generate_corpus_index_discovers_seeded_episode_metadata(monkeypatch, tm
     assert row["source_metadata"]["episode_seed"]["seed_source"] == "rss"
 
 
+def test_generate_corpus_index_resolves_seeded_ref_ending_in_underscore(monkeypatch, tmp_path):
+    from corpus_ingest_core.corpus_index import generate_corpus_index
+
+    _write_episode_seed(monkeypatch, tmp_path, episode_ref="dQw4w9WgXc_", title="My Title")
+    transcript_path = _write_transcript(monkeypatch, tmp_path, episode_ref="dQw4w9WgXc_", title="My Title")
+    assert transcript_path.name == "dQw4w9WgXc___My_Title.json"
+
+    payload = _payload(generate_corpus_index("gooaye"))
+    rows = {episode["episode_ref"]: episode for episode in payload["episodes"]}
+
+    assert set(rows) == {"dQw4w9WgXc_"}
+    assert rows["dQw4w9WgXc_"]["artifact_status"]["transcript"]["status"] != "missing"
+
+
 def test_generate_corpus_index_discovers_supported_episode_artifacts(monkeypatch, tmp_path):
     from corpus_ingest_core.corpus_index import generate_corpus_index
 

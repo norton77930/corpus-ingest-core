@@ -34,6 +34,7 @@ from .models import (
     CorpusRemediationRunResult,
 )
 from .path_safety import is_safe_local_path_structure
+from .report_safety import API_KEY_LIKE_PATTERN
 
 DEFAULT_SELECTOR = "latest"
 STAGE_INTAKE = "intake"
@@ -53,7 +54,6 @@ _MAX_REMEDIATION_ACTIONS = 5
 _SAFE_PODCAST_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,127}$")
 _SAFE_FAILURE_CATEGORY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _SAFE_ACTION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,255}$")
-_API_KEY_LIKE_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]+", re.IGNORECASE)
 _SENSITIVE_ASSIGNMENT_PATTERN = re.compile(
     r"\b(?:api[_-]?key|token|password|authorization|cookie|"
     r"client[_-]?secret|private[_-]?key)\s*[:=]\s*\S+",
@@ -731,7 +731,7 @@ def _safe_text(value: object) -> str:
     lowered = text.lower()
     if (
         any(fragment in lowered for fragment in _FORBIDDEN_OUTPUT_FRAGMENTS)
-        or _API_KEY_LIKE_PATTERN.search(text)
+        or API_KEY_LIKE_PATTERN.search(text)
         or _SENSITIVE_ASSIGNMENT_PATTERN.search(text)
         or _URI_WITH_QUERY_OR_FRAGMENT_PATTERN.search(text)
         or any(ord(character) < 32 or ord(character) == 127 for character in text)

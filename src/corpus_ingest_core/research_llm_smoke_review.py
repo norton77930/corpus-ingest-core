@@ -8,7 +8,7 @@ from typing import Any
 
 from . import storage
 from .models import ResearchLLMSmokeReviewResult
-from .report_safety import strip_safety_disclaimers
+from .report_safety import API_KEY_LIKE_PATTERN, strip_safety_disclaimers
 from .stock_lens_synthesis import (
     INPUT_BOUNDARY,
     REVIEWED_SEMANTIC_INPUT_BOUNDARY,
@@ -18,7 +18,6 @@ from .storage import EVALS_RESEARCH_SMOKE_REPORTS_DIR as REPORTS_DIR
 
 REVIEW_MODE = "research-llm-smoke-review-v1"
 
-_SECRET_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b")
 _TRACEBACK_PATTERN = re.compile(r"Traceback\s+\(most recent call last\):")
 _RAW_TRANSCRIPT_LEAK_PATTERN = re.compile(r"raw transcript\s*(?:text|dump|content)\s*[:：]", re.IGNORECASE)
 _EXTERNAL_STATUS_TOKEN_PATTERN = re.compile(r"not_requested|not_fetched|data_date\s*=\s*null", re.IGNORECASE)
@@ -197,7 +196,7 @@ def _evaluate_markdown(markdown_text: str) -> list[dict[str, str]]:
     checks = [
         _check(
             "secret_leak",
-            "fail" if _SECRET_PATTERN.search(markdown_text) else "pass",
+            "fail" if API_KEY_LIKE_PATTERN.search(markdown_text) else "pass",
             "API key-like value scan",
         ),
         _check(

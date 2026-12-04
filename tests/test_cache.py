@@ -242,6 +242,73 @@ def test_rebuild_cache_records_non_numeric_mention_count_and_indexes_remaining_e
     assert any("mentions JSON" in problem for problem in result.problems)
 
 
+def _write_seed(monkeypatch, tmp_path, *, podcast_id="gooaye", episode_ref, title):
+    from corpus_ingest_core import storage
+
+    monkeypatch.setattr(storage, "CORPUS_DIR", tmp_path / "corpus")
+    path = storage.corpus_episode_seed_asset_path(podcast_id, episode_ref)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"podcast_id": podcast_id, "episode_ref": episode_ref, "title": title}),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_rebuild_cache_resolves_seeded_ref_ending_in_underscore(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_seed(monkeypatch, tmp_path, episode_ref="dQw4w9WgXc_", title="My Title")
+    transcript = _write_transcript(monkeypatch, tmp_path, episode_ref="dQw4w9WgXc_", title="My Title")
+    assert transcript.json_path.name == "dQw4w9WgXc___My_Title.json"
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+    assert indexed_refs == {"dQw4w9WgXc_"}
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 0
+
+
+def test_rebuild_cache_skips_ambiguous_transcript_and_indexes_the_rest(monkeypatch, tmp_path):
+    from corpus_ingest_core import storage
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EPX", title="Alpha")
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EPX", title="Beta")
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP200", title="EP200 title")
+    monkeypatch.setattr(storage, "CORPUS_DIR", tmp_path / "corpus")
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+    assert "EP200" in indexed_refs
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 1
+    assert any("gooaye/EPX" in problem and "ambiguous" in problem for problem in result.problems)
+
+
+def test_index_episode_reads_null_segment_text_as_empty(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import index_episode
+
+    transcript = _write_transcript(monkeypatch, tmp_path)
+    payload = json.loads(transcript.json_path.read_text(encoding="utf-8"))
+    payload["segments"][0]["text"] = None
+    transcript.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    db_path = tmp_path / "cache.sqlite3"
+
+    index_episode("gooaye", "EP672", db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        texts = [row[0] for row in connection.execute("select text from transcript_segments order by start")]
+    assert texts == ["", "第二段文字"]
+    assert "None" not in texts
+
+
 def test_rebuild_cache_does_not_fail_when_fts5_unavailable(monkeypatch, tmp_path):
     from corpus_ingest_core import cache
 

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from . import storage
+from .canonical_transcript import CanonicalTranscriptResolutionError
 from .errors import CacheInitializationError, EpisodeIndexError
 from .models import CacheRebuildResult, EpisodeIndexResult
 from .validator import validate_transcript
@@ -131,7 +133,10 @@ def index_episode(
     """將單一 episode 的既有 artifacts 寫入 SQLite cache。"""
 
     resolved_path = initialize_cache(db_path)
-    validation = validate_transcript(podcast_id, episode_ref)
+    try:
+        validation = validate_transcript(podcast_id, episode_ref)
+    except CanonicalTranscriptResolutionError as exc:
+        raise EpisodeIndexError(f"Failed to index episode {podcast_id}/{episode_ref}: {exc}") from exc
     problems = list(validation.problems)
     warnings = list(validation.warnings)
     fts_available = is_fts5_available(resolved_path)
@@ -274,7 +279,8 @@ def _normalize_segments(raw_segments: Any) -> list[dict[str, Any]]:
             raise ValueError(f"segment {index} must be an object")
         start = _optional_float(segment.get("start"))
         end = _optional_float(segment.get("end"))
-        text = str(segment.get("text", "")).strip()
+        raw_text = segment.get("text")
+        text = "" if raw_text is None else str(raw_text).strip()
         segments.append(
             {
                 "id": segment.get("id", index),
@@ -575,6 +581,8 @@ def _replace_mentions(
 
 def _discover_episode_keys(podcast_id: str | None) -> set[tuple[str, str]]:
     keys: set[tuple[str, str]] = set()
+    # Seeds are listed once per podcast for this discovery pass only.
+    known_refs_by_podcast: dict[str, frozenset[str]] = {}
     candidate_roots = [
         storage.TRANSCRIPTS_DIR,
         storage.SUMMARIES_DIR,
@@ -588,8 +596,11 @@ def _discover_episode_keys(podcast_id: str | None) -> set[tuple[str, str]]:
         for podcast_dir in podcast_dirs:
             if not podcast_dir.exists() or not podcast_dir.is_dir():
                 continue
+            if podcast_dir.name not in known_refs_by_podcast:
+                known_refs_by_podcast[podcast_dir.name] = storage.seeded_episode_refs(podcast_dir.name)
+            known_refs = known_refs_by_podcast[podcast_dir.name]
             for path in podcast_dir.iterdir():
-                episode_ref = _episode_ref_from_artifact_name(path.name)
+                episode_ref = _episode_ref_from_artifact_name(path.name, known_refs)
                 if episode_ref is not None:
                     keys.add((podcast_dir.name, episode_ref))
     return keys
@@ -598,7 +609,7 @@ def _discover_episode_keys(podcast_id: str | None) -> set[tuple[str, str]]:
 _ARTIFACT_NAME_SUFFIXES = (".json", ".md", ".srt", ".txt")
 
 
-def _episode_ref_from_artifact_name(name: str) -> str | None:
+def _episode_ref_from_artifact_name(name: str, known_refs: Collection[str]) -> str | None:
     """Name an episode only from a real artifact, never a transient sibling.
 
     Compensating writers stage and quarantine beside their target using a
@@ -609,7 +620,4 @@ def _episode_ref_from_artifact_name(name: str) -> str | None:
 
     if name.startswith(".") or not name.endswith(_ARTIFACT_NAME_SUFFIXES):
         return None
-    if "__" not in name:
-        return None
-    prefix = name.split("__", 1)[0]
-    return prefix or None
+    return storage.episode_ref_from_artifact_name(name, known_refs)
