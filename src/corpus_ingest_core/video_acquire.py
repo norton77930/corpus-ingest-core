@@ -16,6 +16,7 @@ from .errors import (
     VideoAcquireDependencyError,
     VideoAcquireFailedError,
 )
+from .path_rename_retry import replace_with_retry
 
 METADATA_OPTIONS: dict[str, Any] = {
     "quiet": True,
@@ -174,7 +175,7 @@ def acquire_wav(
             failed_error=failed_error,
             dependency_error=dependency_error,
         )
-        part_path.replace(audio_target)
+        replace_with_retry(part_path, audio_target)
     except PodcastIngestCoreError:
         raise
     except Exception as exc:

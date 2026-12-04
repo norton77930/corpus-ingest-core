@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifact_lock import exclusive_artifact_claim
+from .path_rename_retry import replace_with_retry
 
 PAIR_SCHEMA_VERSION = "audit-report-pair-v1"
 _PAIR_KEY = "audit_report_pair"
@@ -56,9 +57,9 @@ def write_atomic_audit_report_pair(
                     markdown_path.parent.mkdir(parents=True, exist_ok=True)
                 markdown_stage.write_text(rendered_markdown, encoding="utf-8")
                 json_stage.write_bytes(json_bytes)
-                markdown_stage.replace(markdown_path)
+                replace_with_retry(markdown_stage, markdown_path)
                 # JSON is the only commit marker and is intentionally committed last.
-                json_stage.replace(json_path)
+                replace_with_retry(json_stage, json_path)
                 if read_complete_audit_report_pair(json_path, markdown_path) is None:
                     raise OSError("audit report pair production validation failed")
             except Exception as exc:
@@ -182,7 +183,7 @@ def _replace_bytes(destination: Path, raw: bytes, prefix: str) -> None:
     stage = destination.with_name(f".{prefix}-{uuid.uuid4().hex}-{destination.name}")
     try:
         stage.write_bytes(raw)
-        stage.replace(destination)
+        replace_with_retry(stage, destination)
     finally:
         _remove_if_present(stage)
 

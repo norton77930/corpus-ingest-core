@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 from .artifact_preservation import preserve_partial_artifacts
+from .path_rename_retry import replace_with_retry
 
 
 def write_part_staged_report_pair(
@@ -39,8 +40,8 @@ def write_part_staged_report_pair(
             encoding="utf-8",
         )
         markdown_part_path.write_text(markdown, encoding="utf-8")
-        json_part_path.replace(json_path)
-        markdown_part_path.replace(markdown_path)
+        replace_with_retry(json_part_path, json_path)
+        replace_with_retry(markdown_part_path, markdown_path)
     except OSError:
         if preserve_partial_artifacts():
             raise
@@ -59,6 +60,6 @@ def write_part_staged_markdown(markdown_path: Path, markdown: str) -> None:
     markdown_part.unlink(missing_ok=True)
     try:
         markdown_part.write_text(markdown, encoding="utf-8")
-        markdown_part.replace(markdown_path)
+        replace_with_retry(markdown_part, markdown_path)
     finally:
         markdown_part.unlink(missing_ok=True)

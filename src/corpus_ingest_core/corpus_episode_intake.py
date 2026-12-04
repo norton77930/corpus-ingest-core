@@ -18,6 +18,7 @@ from .models import (
     CorpusEpisodeSeed,
     Episode,
 )
+from .path_rename_retry import replace_with_retry
 from .run_report_io import write_part_staged_markdown
 
 RUN_MODE_DRY_RUN = "dry_run"
@@ -269,7 +270,7 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
             json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
             encoding="utf-8",
         )
-        part_path.replace(path)
+        replace_with_retry(part_path, path)
     finally:
         part_path.unlink(missing_ok=True)
 

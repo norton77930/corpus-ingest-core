@@ -26,6 +26,7 @@ from .errors import (
     XVideoIngestFailedError,
 )
 from .models import CorpusEpisodeSeed
+from .path_rename_retry import replace_with_retry
 from .run_report_io import write_part_staged_report_pair
 from .transcriber import transcribe_episode
 
@@ -319,7 +320,7 @@ def _write_seed(seed_target: Path, seed: CorpusEpisodeSeed) -> None:
         if not preserve_partial_artifacts():
             part_path.unlink(missing_ok=True)
         part_path.write_text(json.dumps(asdict(seed), ensure_ascii=False, indent=2), encoding="utf-8")
-        part_path.replace(seed_target)
+        replace_with_retry(part_path, seed_target)
     except OSError:
         if not preserve_partial_artifacts():
             part_path.unlink(missing_ok=True)
@@ -358,7 +359,7 @@ def _acquire_audio(url: str, audio_target: Path, work_dir: str | Path | None) ->
         if not preserve_partial_artifacts():
             part_path.unlink(missing_ok=True)
         _extract_audio(video_path, part_path)
-        part_path.replace(audio_target)
+        replace_with_retry(part_path, audio_target)
     except PodcastIngestCoreError:
         # 已經是本專案的錯誤型別，維持原訊息，不要再包一層。
         raise

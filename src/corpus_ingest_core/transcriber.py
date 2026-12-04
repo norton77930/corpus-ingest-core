@@ -16,6 +16,7 @@ from .errors import (
     TranscriptionFailedError,
 )
 from .models import AudioAsset, TranscriptAsset
+from .path_rename_retry import replace_with_retry
 from .storage import transcript_asset_paths
 from .validator import validate_transcript
 
@@ -269,7 +270,7 @@ def _write_transcript_outputs(
         }
         part_paths[2].write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         for part_path, target_path in zip(part_paths, [paths.text_path, paths.srt_path, paths.json_path], strict=True):
-            part_path.replace(target_path)
+            replace_with_retry(part_path, target_path)
     except OSError as exc:
         _cleanup_paths(part_paths)
         raise TranscriptionFailedError(f"Failed to write the transcript: {exc}") from exc

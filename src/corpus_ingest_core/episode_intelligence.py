@@ -14,6 +14,7 @@ from .errors import (
     TranscriptParseError,
 )
 from .models import EpisodeIntelligenceReportAsset
+from .path_rename_retry import replace_with_retry
 from .storage import (
     episode_intelligence_report_asset_paths,
     mention_asset_paths,
@@ -417,8 +418,8 @@ def _write_report(
             encoding="utf-8",
         )
         markdown_part_path.write_text(markdown, encoding="utf-8")
-        json_part_path.replace(json_path)
-        markdown_part_path.replace(markdown_path)
+        replace_with_retry(json_part_path, json_path)
+        replace_with_retry(markdown_part_path, markdown_path)
     except OSError as exc:
         for part_path in (json_part_path, markdown_part_path):
             try:

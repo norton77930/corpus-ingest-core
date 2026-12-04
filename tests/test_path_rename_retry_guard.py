@@ -28,32 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCANNED_DIRS = (ROOT / "src" / "corpus_ingest_core", ROOT / "scripts")
 HELPER_MODULE = ROOT / "src" / "corpus_ingest_core" / "path_rename_retry.py"
 
-PENDING_CONVERSION: dict[str, int] = {
-    "src/corpus_ingest_core/audit_report_pair.py": 3,
-    "src/corpus_ingest_core/corpus_episode_intake.py": 1,
-    "src/corpus_ingest_core/corpus_index.py": 2,
-    "src/corpus_ingest_core/corpus_remediation_plan.py": 2,
-    "src/corpus_ingest_core/downloader.py": 1,
-    "src/corpus_ingest_core/entity_extractor.py": 2,
-    "src/corpus_ingest_core/episode_intelligence.py": 2,
-    "src/corpus_ingest_core/external_data_boundary.py": 2,
-    "src/corpus_ingest_core/external_data_verification.py": 3,
-    "src/corpus_ingest_core/industry_mapping.py": 2,
-    "src/corpus_ingest_core/latest_episode_verified_research_report_workflow_runner.py": 4,
-    "src/corpus_ingest_core/run_report_io.py": 3,
-    "src/corpus_ingest_core/semantic_summarizer.py": 1,
-    "src/corpus_ingest_core/semantic_summary_smoke_review.py": 2,
-    "src/corpus_ingest_core/stock_lens.py": 2,
-    "src/corpus_ingest_core/stock_lens_synthesis.py": 2,
-    "src/corpus_ingest_core/study_guide_bundle.py": 3,
-    "src/corpus_ingest_core/summarizer.py": 1,
-    "src/corpus_ingest_core/transcriber.py": 1,
-    "src/corpus_ingest_core/verified_research_report.py": 1,
-    "src/corpus_ingest_core/video_acquire.py": 1,
-    "src/corpus_ingest_core/workflow_derivation.py": 3,
-    "src/corpus_ingest_core/x_video_ingest.py": 2,
-    "src/corpus_ingest_core/youtube_video_ingest.py": 2,
-}
+PENDING_CONVERSION: dict[str, int] = {}
 
 _MODULE_FUNCTIONS = {
     "os": {"replace", "rename", "renames"},
