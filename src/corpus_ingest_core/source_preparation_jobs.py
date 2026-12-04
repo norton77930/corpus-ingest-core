@@ -37,6 +37,7 @@ REASONS = frozenset(
         "validation_failed",
         "plan_changed",
         "transcription_runtime_unavailable",
+        "operator_released",
     }
 )
 _WRITE_LOCK = threading.RLock()
@@ -549,6 +550,45 @@ def refuse_launch(job_id: str):
 
 def uncertain_launch(job_id: str):
     _launch_outcome(job_id, uncertain=True)
+
+
+def release_refusal(job: dict, now: datetime) -> str | None:
+    """Ledger-state reason an operator release is refused, in contract order; None if releasable."""
+    if job["slot_state"] == "released":
+        return "slot_not_held"
+    if any(
+        datetime.fromisoformat(job[key]) > now
+        for key in ("created_at", "updated_at", "heartbeat_at", "readiness_verified_at")
+        if job[key] is not None
+    ):
+        return "clock_ambiguous"
+    if (now - datetime.fromisoformat(job["heartbeat_at"])).total_seconds() <= STALE_SECONDS:
+        return "heartbeat_fresh"
+    return None
+
+
+def operator_release(job_id: str, *, observed_pid: int | None) -> dict:
+    """Free the slot of one stale job after an operator confirmed its worker stopped.
+
+    Only the operator recovery command calls this. The row is re-read and every
+    ledger check repeated inside one write transaction; the liveness observation
+    the caller made applies only while the row still records ``observed_pid``.
+    """
+    validate_job_id(job_id)
+    if not _store_path().exists():
+        raise PreparationError("not_found")
+    with _WRITE_LOCK, _connection(write=True) as connection:
+        job = _decode(connection.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
+        if job is None:
+            raise PreparationError("not_found")
+        refusal = release_refusal(job, utc_now())
+        if refusal is not None:
+            raise PreparationError(refusal)
+        if job["worker_pid"] != observed_pid:
+            raise PreparationError("worker_running")
+        job.update(status="failed", reason="operator_released", slot_state="released", updated_at=_time())
+        _save(connection, job)
+        return job
 
 
 def inspect(job_id: str) -> dict:

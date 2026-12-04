@@ -370,7 +370,7 @@ def _preview(url, *, ignore_job_id=None, host_transport=None, legacy=False):
         if (
             previous
             and previous["status"] in {"failed", "attention_required"}
-            and previous["reason"] != "launch_failed"
+            and previous["reason"] not in {"launch_failed", "operator_released"}
         ):
             raise PreparationError("previous_outcome_unconfirmed")
         payloads = []

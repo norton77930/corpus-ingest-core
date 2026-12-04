@@ -1,0 +1,51 @@
+"""Operator-only recovery of source preparation jobs; preview unless --confirm (SPEC061)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from corpus_ingest_core import source_preparation_recovery as recovery
+
+
+def _release(args: argparse.Namespace) -> dict:
+    return recovery.release(
+        args.job_id,
+        confirm=args.confirm,
+        worker_stopped_ack=args.worker_stopped_ack,
+        pid_reused_ack=args.pid_reused_ack,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Operator recovery of source preparation jobs. Previews and writes nothing unless --confirm."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    release = commands.add_parser("release", help="Release the slot of one job whose worker is gone")
+    release.add_argument("job_id")
+    release.add_argument("--confirm", action="store_true", help="Actually release the slot")
+    release.add_argument(
+        "--worker-stopped-ack",
+        dest="worker_stopped_ack",
+        help="Repeat the job id to state that its worker has stopped",
+    )
+    release.add_argument(
+        "--pid-reused-ack",
+        dest="pid_reused_ack",
+        help="The recorded worker pid, stating that the running process with it is something else",
+    )
+    release.set_defaults(handler=_release)
+    args = parser.parse_args(argv)
+
+    result = args.handler(args)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 1 if result.get("refusal") is not None else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
