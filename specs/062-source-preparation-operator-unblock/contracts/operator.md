@@ -13,7 +13,7 @@ Without `--confirm` the subcommand previews and writes nothing. Output is one JS
 Output fields, preview and confirmed alike: `job_id`, `status`, `reason`, `slot_state`, `updated_at`, `newest_of_source` (true, false, or null when the job is unknown), `leftover_partial_files` (file names for that episode containing `.part`, `.old` or `.wfderive.`, as in `release`), `unblockable`, `refusal` (null or one fixed reason), `would_change`, `changed`, `previous_reason`.
 
 - Preview: `changed` is false and `previous_reason` is null. `would_change` equals `unblockable`.
-- Confirmed and completed: `changed` is true, `would_change` is false, `reason` is `operator_released`, and `previous_reason` is the reason the job had before the change.
+- Confirmed and completed: `changed` is true, `would_change` and `unblockable` are false (the fields describe the row after the change), `reason` is `operator_released`, and `previous_reason` is the reason the job had before the change.
 - Refused (preview or confirmed): `refusal` is set, `unblockable`, `would_change` and `changed` are false. Fields that cannot be read are null.
 
 A job is unblockable when all of these hold:

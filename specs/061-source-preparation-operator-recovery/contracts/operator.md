@@ -34,14 +34,14 @@ Process observation: on Windows, open the process with query-limited access and 
 After a release:
 
 - a late `update` or `claim` by the old worker is refused with `owner_unavailable`;
-- the newest job of a source with reason `operator_released` does not raise `previous_outcome_unconfirmed`; a source whose last job failed with another reason and already released its slot is not unblocked by release or archive (known limit);
+- the newest job of a source with reason `operator_released` does not raise `previous_outcome_unconfirmed`; a source whose last job failed with another reason and already released its slot is not unblocked by release or archive (known limit); [Amended by SPEC062 on 2026-12-04: the operator can clear this block with the unblock subcommand, see ../../062-source-preparation-operator-unblock/contracts/operator.md.]
 - partial-artifact blocking is unchanged.
 
 A build older than this feature cannot decode a row with reason `operator_released` and reports `store_unavailable` for it. Downgrade is not supported.
 
 ## Archive
 
-Candidates: rows whose slot is released, excluding the newest row of a source when it still blocks that source with `previous_outcome_unconfirmed` (status `failed` or `attention_required`, reason neither `launch_failed` nor `operator_released`; the same rule admission applies). Archiving therefore never changes whether a source is blocked. Rows holding the slot are never candidates. `retained` counts the slot holder and the kept blocking rows; when it equals `job_limit`, archive cannot make room. If any row in the ledger fails validation the command refuses with `store_unavailable` and changes nothing.
+Candidates: rows whose slot is released, excluding the newest row of a source when it still blocks that source with `previous_outcome_unconfirmed` (status `failed` or `attention_required`, reason neither `launch_failed` nor `operator_released`; the same rule admission applies). Archiving therefore never changes whether a source is blocked. Rows holding the slot are never candidates. `retained` counts the slot holder and the kept blocking rows; when it equals `job_limit`, archive cannot make room. If any row in the ledger fails validation the command refuses with `store_unavailable` and changes nothing. [Amended by SPEC062 on 2026-12-04: after the unblock subcommand clears a blocking row, archive can select it, see ../../062-source-preparation-operator-unblock/contracts/operator.md.]
 
 Preview fields: `candidates`, `retained`, `job_limit`, `archive_directory` (relative to the data directory), `would_change`.
 

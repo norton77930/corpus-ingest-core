@@ -782,3 +782,358 @@ def test_cli_archive_preview_confirm_and_refusal(tmp_data_dirs, monkeypatch, cap
         connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["C2"]))
     code, out, refused = _run(capsys, ["archive", "--confirm"])
     assert code == 1 and refused["refusal"] == "store_unavailable"
+
+
+# SPEC062 operator unblock of a source whose last job failed and freed its slot
+
+BLOCKING_REASONS = ("execution_failed", "plan_changed", "transcription_runtime_unavailable", "validation_failed")
+UNBLOCK_FIELDS = {
+    "job_id",
+    "status",
+    "reason",
+    "slot_state",
+    "updated_at",
+    "newest_of_source",
+    "leftover_partial_files",
+    "unblockable",
+    "refusal",
+    "would_change",
+    "changed",
+    "previous_reason",
+}
+
+
+def stored_row(data_dir, job_id):
+    """Every stored column of one row, with the payload decoded."""
+    query = "SELECT rowid, job_id, source_key, plan_id, context_digest, payload, slot FROM jobs WHERE job_id=?"
+    with sqlite3.connect(store(data_dir)) as connection:
+        row = connection.execute(query, (job_id,)).fetchone()
+    return None if row is None else (*row[:5], json.loads(row[5]), row[6])
+
+
+def insert_newer_copy(data_dir, job_id):
+    """A released, failed row of the same source inserted after ``job_id``; bypasses admission on purpose."""
+    import uuid
+
+    with sqlite3.connect(store(data_dir)) as connection:
+        source_key, plan_id, context, payload = connection.execute(
+            "SELECT source_key, plan_id, context_digest, payload FROM jobs WHERE job_id=?", (job_id,)
+        ).fetchone()
+        copy = json.loads(payload)
+        copy.update(job_id=uuid.uuid4().hex, status="failed", reason="execution_failed", slot_state="released")
+        connection.execute(
+            "INSERT INTO jobs VALUES (?,?,?,?,?,NULL)", (copy["job_id"], source_key, plan_id, context, json.dumps(copy))
+        )
+    return copy["job_id"]
+
+
+def unblock_case(data_dir, case):
+    """Build the ledger for one refusal (or precedence) case; returns the job id to unblock."""
+    if case == "slot_held":
+        return stuck("claimed")["job_id"]
+    if case == "slot_held_attention_required":
+        return stuck("uncertain")["job_id"]
+    if case == "slot_held_and_not_newest":
+        job_id = stuck("claimed")["job_id"]
+        insert_newer_copy(data_dir, job_id)
+        return job_id
+    if case == "not_newest":
+        older = finished("111111111")
+        finished("111111111")
+        return older
+    if case == "not_newest_and_not_blocking":
+        older = terminal("111111111")
+        finished("111111111")
+        return older
+    if case == "not_blocking_launch_failed":
+        return terminal("111111111")
+    if case == "not_blocking_operator_released":
+        return finished("111111111", "operator_released")
+    if case == "not_blocking_transcript_ready":
+        return finished("111111111", "validated")
+    raise AssertionError(case)
+
+
+LEDGER_REFUSALS = [
+    ("slot_held", "slot_held"),
+    ("slot_held_attention_required", "slot_held"),
+    ("slot_held_and_not_newest", "slot_held"),
+    ("not_newest", "not_newest"),
+    ("not_newest_and_not_blocking", "not_newest"),
+    ("not_blocking_launch_failed", "not_blocking"),
+    ("not_blocking_operator_released", "not_blocking"),
+    ("not_blocking_transcript_ready", "not_blocking"),
+]
+
+
+@pytest.mark.parametrize("case,expected", LEDGER_REFUSALS)
+def test_ledger_unblock_repeats_every_check_inside_the_write_transaction(tmp_data_dirs, case, expected):
+    jobs = ledger()
+    job_id = unblock_case(tmp_data_dirs, case)
+    job = jobs.load(job_id)
+    newest = jobs.source_history(job["source_type"] + ":" + job["canonical_url"])
+    assert jobs.unblock_refusal(job, newest) == expected
+    before = snapshot(tmp_data_dirs)
+    with pytest.raises(jobs.PreparationError) as raised:
+        jobs.operator_unblock(job_id)
+    assert raised.value.reason == expected
+    assert snapshot(tmp_data_dirs) == before
+
+
+def test_ledger_unblock_of_missing_store_or_row_is_not_found(tmp_data_dirs):
+    jobs = ledger()
+    with pytest.raises(jobs.PreparationError, match="not_found"):
+        jobs.operator_unblock("a" * 32)
+    assert not (tmp_data_dirs / "preparation-jobs").exists()
+    finished("111111111")
+    before = snapshot(tmp_data_dirs)
+    with pytest.raises(jobs.PreparationError, match="not_found"):
+        jobs.operator_unblock("a" * 32)
+    assert snapshot(tmp_data_dirs) == before
+
+
+@pytest.mark.parametrize("reason", BLOCKING_REASONS)
+def test_ledger_unblock_changes_only_reason_and_updated_at(tmp_data_dirs, monkeypatch, reason):
+    jobs = ledger()
+    job_id = finished("111111111", reason)
+    before = stored_row(tmp_data_dirs, job_id)
+    job = jobs.load(job_id)
+    assert jobs.unblock_refusal(job, job) is None
+    stale(monkeypatch)
+    changed, previous = jobs.operator_unblock(job_id)
+    after = stored_row(tmp_data_dirs, job_id)
+    assert previous == reason and changed == after[5]
+    assert after[5]["reason"] == "operator_released" and after[5]["updated_at"] != before[5]["updated_at"]
+    assert {**after[5], "reason": reason, "updated_at": before[5]["updated_at"]} == before[5]
+    assert after[:5] == before[:5] and after[6] == before[6] is None
+
+
+def failed_submission(monkeypatch, reason="execution_failed"):
+    """A job admitted through Core whose worker recorded ``failed`` with ``reason`` and freed the slot."""
+    jobs = ledger()
+    job_id = _submitted(monkeypatch)["job_id"]
+    owned = jobs.claim(job_id)
+    jobs.update(job_id, owned["owner_token"], status="failed", reason=reason, release=True)
+    return job_id
+
+
+@pytest.mark.parametrize("reason", BLOCKING_REASONS)
+def test_each_blocking_reason_is_unblocked_by_one_confirmed_call(configured_source, monkeypatch, reason):
+    from corpus_ingest_core import source_preparation as core
+
+    job_id = failed_submission(monkeypatch, reason)
+    blocked = core.prepare_learning_source(URL)
+    assert (blocked["status"], blocked["reason"]) == ("blocked", "previous_outcome_unconfirmed")
+    before = stored_row(configured_source, job_id)
+    stale(monkeypatch)
+    result = recovery().unblock(job_id, confirm=True)
+    assert set(result) == UNBLOCK_FIELDS
+    assert result["refusal"] is None and result["changed"] is True and result["would_change"] is False
+    assert result["previous_reason"] == reason and result["reason"] == "operator_released"
+    assert (result["status"], result["slot_state"], result["newest_of_source"]) == ("failed", "released", True)
+    after = stored_row(configured_source, job_id)
+    assert result["updated_at"] == after[5]["updated_at"] != before[5]["updated_at"]
+    assert {**after[5], "reason": reason, "updated_at": before[5]["updated_at"]} == before[5]
+    assert after[:5] == before[:5] and after[6] == before[6] is None
+    admitted = core.prepare_learning_source(URL)
+    assert (admitted["status"], admitted["reason"]) == ("action_available", "preparation_needed")
+
+
+def test_unblocked_source_is_still_blocked_by_leftover_partial(configured_source, monkeypatch):
+    from corpus_ingest_core import source_preparation as core
+    from corpus_ingest_core import storage
+
+    job_id = failed_submission(monkeypatch)
+    paths = storage.transcript_asset_paths("x-demo", "123456789", "Demo")
+    paths.json_path.parent.mkdir(parents=True, exist_ok=True)
+    leftover = paths.text_path.with_suffix(".txt.part")
+    leftover.write_bytes(b"preserve")
+    assert recovery().unblock(job_id)["leftover_partial_files"] == [leftover.name]
+    result = recovery().unblock(job_id, confirm=True)
+    assert result["changed"] is True and result["leftover_partial_files"] == [leftover.name]
+    blocked = core.prepare_learning_source(URL)
+    assert (blocked["status"], blocked["reason"]) == ("blocked", "partial_artifacts")
+    assert leftover.read_bytes() == b"preserve"
+
+
+def test_unblock_preview_reports_state_and_writes_nothing(tmp_data_dirs):
+    jobs = ledger()
+    job_id = finished("111111111", "plan_changed")
+    job = jobs.load(job_id)
+    before = snapshot(tmp_data_dirs)
+    result = recovery().unblock(job_id)
+    assert snapshot(tmp_data_dirs) == before
+    assert result == dict(
+        job_id=job_id,
+        status="failed",
+        reason="plan_changed",
+        slot_state="released",
+        updated_at=job["updated_at"],
+        newest_of_source=True,
+        leftover_partial_files=[],
+        unblockable=True,
+        refusal=None,
+        would_change=True,
+        changed=False,
+        previous_reason=None,
+    )
+
+
+def test_unblock_of_missing_store_creates_nothing(tmp_data_dirs):
+    for confirm in (False, True):
+        result = recovery().unblock("a" * 32, confirm=confirm)
+        assert result["refusal"] == "not_found" and result["newest_of_source"] is None
+        assert not (tmp_data_dirs / "preparation-jobs").exists()
+
+
+def test_unblock_of_empty_store_reservation_writes_nothing(tmp_data_dirs):
+    (tmp_data_dirs / "preparation-jobs").mkdir()
+    store(tmp_data_dirs).write_bytes(b"")
+    for confirm in (False, True):
+        assert recovery().unblock("a" * 32, confirm=confirm)["refusal"] == "not_found"
+        assert snapshot(tmp_data_dirs) == [("jobs.sqlite3", b"")]
+
+
+def corrupt_one(data_dir, job_id):
+    with sqlite3.connect(store(data_dir)) as connection:
+        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", job_id))
+
+
+@pytest.mark.parametrize("confirm", [False, True])
+@pytest.mark.parametrize(
+    "case,expected",
+    [
+        ("bad_job_id", "invalid_request"),
+        ("missing_job", "not_found"),
+        ("corrupt_row", "store_unavailable"),
+        ("corrupt_newest_of_source", "store_unavailable"),
+        *LEDGER_REFUSALS,
+    ],
+)
+def test_every_unblock_refusal_leaves_store_byte_identical(tmp_data_dirs, case, expected, confirm):
+    job_id = finished("999999999")
+    if case == "bad_job_id":
+        job_id = "A" * 32
+    elif case == "missing_job":
+        job_id = "f" * 32
+    elif case == "corrupt_row":
+        corrupt_one(tmp_data_dirs, job_id)
+    elif case == "corrupt_newest_of_source":
+        job_id = finished("111111111")
+        corrupt_one(tmp_data_dirs, finished("111111111"))
+    else:
+        job_id = unblock_case(tmp_data_dirs, case)
+    before = snapshot(tmp_data_dirs)
+    result = recovery().unblock(job_id, confirm=confirm)
+    assert set(result) == UNBLOCK_FIELDS and result["refusal"] == expected
+    flags = (result["unblockable"], result["would_change"], result["changed"], result["previous_reason"])
+    assert flags == (False, False, False, None)
+    assert snapshot(tmp_data_dirs) == before
+    if expected in {"invalid_request", "not_found", "store_unavailable"}:
+        unread = {key for key, value in result.items() if value is None}
+        assert unread >= {"status", "reason", "slot_state", "updated_at", "newest_of_source", "leftover_partial_files"}
+    else:
+        assert result["job_id"] == job_id and result["status"] is not None
+        assert result["newest_of_source"] is (expected != "not_newest" and case != "slot_held_and_not_newest")
+
+
+def test_unblock_rejects_a_non_boolean_confirm(tmp_data_dirs):
+    job_id = finished("111111111")
+    before = snapshot(tmp_data_dirs)
+    assert recovery().unblock(job_id, confirm="yes")["refusal"] == "invalid_request"
+    assert snapshot(tmp_data_dirs) == before
+
+
+def test_second_confirmed_unblock_is_refused_and_changes_nothing(tmp_data_dirs, monkeypatch):
+    job_id = finished("111111111", "transcription_runtime_unavailable")
+    assert recovery().unblock(job_id, confirm=True)["changed"] is True
+    before = snapshot(tmp_data_dirs)
+    stale(monkeypatch)
+    again = recovery().unblock(job_id, confirm=True)
+    assert again["refusal"] == "not_blocking" and again["changed"] is False
+    assert again["reason"] == "operator_released" and again["previous_reason"] is None
+    assert snapshot(tmp_data_dirs) == before
+
+
+def test_confirmed_unblock_repeats_checks_after_a_newer_job_of_the_source(tmp_data_dirs, monkeypatch):
+    """A job of the same source admitted after the preview read still refuses the change."""
+    jobs = ledger()
+    job_id = finished("111111111")
+    module = recovery()
+    listing = module.leftover_partial_files
+    newer = []
+
+    def admit_between_read_and_write(job):
+        newer.append(jobs.admit(plan("111111111"))[0]["job_id"])
+        return listing(job)
+
+    monkeypatch.setattr(module, "leftover_partial_files", admit_between_read_and_write)
+    before = stored_row(tmp_data_dirs, job_id)
+    result = module.unblock(job_id, confirm=True)
+    assert newer and result["refusal"] == "not_newest" and result["changed"] is False
+    assert result["newest_of_source"] is False and result["unblockable"] is False
+    assert stored_row(tmp_data_dirs, job_id) == before
+    assert jobs.source_history(key("111111111"))["job_id"] == newer[0]
+
+
+def test_unblock_then_archive_frees_a_full_store_of_blocking_rows(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    sources = ("111111111", "222222222", "333333333", "444444444")
+    ids = [finished(source, reason) for source, reason in zip(sources, BLOCKING_REASONS, strict=True)]
+    monkeypatch.setattr(jobs, "MAX_JOBS", len(ids))
+    with pytest.raises(jobs.PreparationError, match="capacity_exceeded"):
+        jobs.admit(plan("555555555"))
+    original = rows(tmp_data_dirs)
+    assert recovery().archive()["candidates"] == 0
+    assert recovery().archive(confirm=True)["archived"] == 0
+    assert rows(tmp_data_dirs) == original
+    stale(monkeypatch)
+    for job_id in ids:
+        assert recovery().unblock(job_id, confirm=True)["changed"] is True
+    unblocked = rows(tmp_data_dirs)
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] is None and (result["archived"], result["retained"]) == (4, 0)
+    [archive] = archive_files(tmp_data_dirs)
+    archived, remaining = lines(archive), rows(tmp_data_dirs)
+    assert remaining == [] and archived + remaining == unblocked
+    assert [line["job_id"] for line in archived] == [row["job_id"] for row in original] == ids
+    for line, row in zip(archived, original, strict=True):
+        assert {name: line[name] for name in COLUMNS[:4]} == {name: row[name] for name in COLUMNS[:4]}
+        stored, recorded = json.loads(line["payload"]), json.loads(row["payload"])
+        assert stored["reason"] == "operator_released"
+        assert {**stored, "reason": recorded["reason"], "updated_at": recorded["updated_at"]} == recorded
+    assert jobs.admit(plan("555555555"))[1] is True
+
+
+def test_cli_unblock_preview_confirm_and_refusals(tmp_data_dirs, capsys):
+    jobs = ledger()
+    job_id = finished("111111111", "plan_changed")
+    job = jobs.load(job_id)
+    before = snapshot(tmp_data_dirs)
+    code, out, preview = _run(capsys, ["unblock", job_id])
+    assert code == 0 and set(preview) == UNBLOCK_FIELDS and snapshot(tmp_data_dirs) == before
+    assert preview["unblockable"] is True and preview["would_change"] is True and preview["changed"] is False
+    assert jobs.load(job_id)["reason"] == "plan_changed"
+    code, out, done = _run(capsys, ["unblock", job_id, "--confirm"])
+    assert code == 0 and done["changed"] is True and done["previous_reason"] == "plan_changed"
+    assert done["reason"] == "operator_released" and jobs.load(job_id)["reason"] == "operator_released"
+    for secret in (job["owner_token"], job["plan"]["plan_id"], job["canonical_url"], str(tmp_data_dirs)):
+        assert secret not in out
+    assert "plan" not in done
+    after = snapshot(tmp_data_dirs)
+    code, out, again = _run(capsys, ["unblock", job_id, "--confirm"])
+    assert code == 1 and again["refusal"] == "not_blocking" and snapshot(tmp_data_dirs) == after
+    assert jobs.load(job_id)["reason"] == "operator_released"
+    code, _, invalid = _run(capsys, ["unblock", "A" * 32, "--confirm"])
+    assert code == 1 and invalid["refusal"] == "invalid_request" and invalid["job_id"] is None
+    held = stuck("claimed")["job_id"]
+    code, _, refused = _run(capsys, ["unblock", held])
+    assert code == 1 and refused["refusal"] == "slot_held"
+    with pytest.raises(SystemExit):
+        _cli().main(["unblock", job_id, "--confirm", "--worker-stopped-ack", job_id])
+
+
+def test_cli_unblock_missing_store_creates_nothing(tmp_data_dirs, capsys):
+    code, _, missing = _run(capsys, ["unblock", "a" * 32, "--confirm"])
+    assert code == 1 and missing["refusal"] == "not_found"
+    assert not (tmp_data_dirs / "preparation-jobs").exists()

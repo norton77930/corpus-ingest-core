@@ -210,6 +210,79 @@ def release(
     return result
 
 
+UNBLOCK_REFUSALS = ("invalid_request", "not_found", "store_unavailable", "slot_held", "not_newest", "not_blocking")
+
+
+def _unblock_result(job_id: str | None, refusal: str | None) -> dict:
+    return dict(
+        job_id=job_id,
+        status=None,
+        reason=None,
+        slot_state=None,
+        updated_at=None,
+        newest_of_source=None,
+        leftover_partial_files=None,
+        unblockable=False,
+        refusal=refusal,
+        would_change=False,
+        changed=False,
+        previous_reason=None,
+    )
+
+
+def _describe_unblock(result: dict, job: dict, newest: dict | None) -> None:
+    result.update({key: job[key] for key in ("status", "reason", "slot_state", "updated_at")})
+    result["newest_of_source"] = newest is not None and newest["job_id"] == job["job_id"]
+
+
+def unblock(job_id: object, *, confirm: bool = False) -> dict:
+    """Preview (default) or perform the unblock of one failed job's source (SPEC062).
+
+    Returns the fields of the SPEC062 contract "Unblock". ``refusal`` is None or
+    one reason from ``UNBLOCK_REFUSALS``. Preview writes nothing, not even the
+    store. A confirmed unblock changes only the job's ``reason`` (to
+    ``operator_released``) and ``updated_at``; it never touches the slot, a
+    process or a file.
+    """
+    try:
+        job_id = jobs.validate_job_id(job_id)
+    except PreparationError:
+        return _unblock_result(None, "invalid_request")
+    if type(confirm) is not bool:
+        return _unblock_result(job_id, "invalid_request")
+    try:
+        job, newest = jobs.unblock_state(job_id)
+    except PreparationError:
+        return _unblock_result(job_id, "store_unavailable")
+    if job is None:
+        return _unblock_result(job_id, "not_found")
+    result = _unblock_result(job_id, None)
+    _describe_unblock(result, job, newest)
+    result["leftover_partial_files"] = leftover_partial_files(job)
+    refusal = jobs.unblock_refusal(job, newest)
+    if refusal is not None:
+        result["refusal"] = refusal
+        return result
+    if not confirm:
+        result.update(unblockable=True, would_change=True)
+        return result
+    try:
+        changed, previous = jobs.operator_unblock(job_id)
+    except PreparationError as error:
+        result["refusal"] = error.reason if error.reason in UNBLOCK_REFUSALS else "store_unavailable"
+        try:
+            job, newest = jobs.unblock_state(job_id)
+        except PreparationError:
+            job = None
+        if job is not None:
+            # Describe the state the transaction refused, not the earlier preview read.
+            _describe_unblock(result, job, newest)
+        return result
+    _describe_unblock(result, changed, changed)
+    result.update(changed=True, previous_reason=previous)
+    return result
+
+
 ARCHIVE_REFUSALS = ("invalid_request", "store_unavailable", "unsafe_path", "archive_write_failed")
 
 

@@ -605,6 +605,65 @@ def operator_release(job_id: str, *, observed_pid: int | None) -> dict:
         return job
 
 
+def unblock_refusal(job: dict, newest: dict | None) -> str | None:
+    """Ledger-state reason an operator unblock is refused, in contract order; None if unblockable.
+
+    ``newest`` is the newest row of the job's source, read as ``source_history`` reads it.
+    """
+    if job["slot_state"] != "released":
+        return "slot_held"
+    if newest is None or newest["job_id"] != job["job_id"]:
+        return "not_newest"
+    if job["status"] != "failed" or not blocks_readmission(job):
+        return "not_blocking"
+    return None
+
+
+def _unblock_rows(connection, job_id: str) -> tuple[dict | None, dict | None]:
+    """The job and the newest row of its source; ``(None, None)`` when the job is unknown."""
+    job = _decode(connection.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
+    if job is None:
+        return None, None
+    newest = _decode(
+        connection.execute(
+            "SELECT * FROM jobs WHERE source_key=? ORDER BY rowid DESC LIMIT 1",
+            (job["source_type"] + ":" + job["canonical_url"],),
+        ).fetchone()
+    )
+    return job, newest
+
+
+def unblock_state(job_id: str) -> tuple[dict | None, dict | None]:
+    """Read-only ``(job, newest row of its source)`` for an unblock preview; never creates the store."""
+    validate_job_id(job_id)
+    with _connection() as connection:
+        return (None, None) if connection is None else _unblock_rows(connection, job_id)
+
+
+def operator_unblock(job_id: str) -> tuple[dict, str]:
+    """Record that one failed job, whose worker freed the slot, no longer blocks its source.
+
+    Only the operator recovery command calls this. Inside one write transaction
+    the row and the newest row of its source are re-read and every check is
+    repeated; then only ``reason`` (``operator_released``) and ``updated_at``
+    change. Returns the stored job and the reason it had before.
+    """
+    validate_job_id(job_id)
+    if not _store_path().exists():
+        raise PreparationError("not_found")
+    with _WRITE_LOCK, _connection(write=True) as connection:
+        job, newest = _unblock_rows(connection, job_id)
+        if job is None:
+            raise PreparationError("not_found")
+        refusal = unblock_refusal(job, newest)
+        if refusal is not None:
+            raise PreparationError(refusal)
+        previous = job["reason"]
+        job.update(reason="operator_released", updated_at=_time())
+        _save(connection, job)
+        return job, previous
+
+
 ARCHIVE_COLUMNS = ("job_id", "source_key", "plan_id", "context_digest", "payload")
 
 
