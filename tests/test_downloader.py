@@ -154,6 +154,31 @@ def test_download_audio_wraps_mid_stream_failure_and_removes_part(monkeypatch, t
     assert response.closed is True
 
 
+def test_download_audio_wraps_final_replace_failure_and_removes_part(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from corpus_ingest_core import downloader
+    from corpus_ingest_core.errors import DownloadFailedError
+
+    audio_dir = _use_tmp_audio_dir(monkeypatch, tmp_path)
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: _episode())
+    monkeypatch.setattr(
+        downloader.requests,
+        "get",
+        lambda *_args, **_kwargs: FakeResponse(headers={"Content-Type": "audio/mpeg"}),
+    )
+
+    def refuse_replace(self, target):
+        raise OSError("boom")
+
+    monkeypatch.setattr(Path, "replace", refuse_replace)
+
+    with pytest.raises(DownloadFailedError, match="boom"):
+        downloader.download_audio("gooaye", "EP672")
+
+    assert [path for path in audio_dir.rglob("*") if path.is_file()] == []
+
+
 def test_audio_filename_removes_windows_illegal_characters(monkeypatch, tmp_path):
     from corpus_ingest_core import downloader
 

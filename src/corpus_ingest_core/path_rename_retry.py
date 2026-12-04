@@ -5,9 +5,13 @@ briefly open a file that was just written or replaced. A rename onto it then
 fails with ERROR_ACCESS_DENIED (5) or ERROR_SHARING_VIOLATION (32), and the
 refusal clears by itself: measured at 180-340 ms on the development workstation,
 up to about 1 s in a synthetic probe. These helpers retry only those two
-refusals, within ``MAX_WAIT_SECONDS`` of total sleep, and then raise the last
-original error unchanged, so callers' ``except OSError`` handling and rollback
-paths see exactly what a direct call would have raised.
+refusals, until ``MAX_WAIT_SECONDS`` of monotonic time have passed since the
+first refusal, and then raise the last original error unchanged, so callers'
+``except OSError`` handling and rollback paths see exactly what a direct call
+would have raised. Time spent inside the attempts counts toward the bound, and
+the last attempt can start right at the deadline. A test that injects winerror 5
+or 32 at a call site should patch ``MAX_WAIT_SECONDS`` (read at call time) to a
+small value to avoid a real wait.
 
 Every other error is raised at once with no sleep: ERROR_ALREADY_EXISTS (183) /
 ``FileExistsError``, errors without ``winerror`` (all POSIX errors), and any
