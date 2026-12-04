@@ -410,6 +410,19 @@ def active_job() -> dict | None:
         return None if connection is None else _decode(connection.execute("SELECT * FROM jobs WHERE slot=1").fetchone())
 
 
+def blocks_readmission(job: dict | None) -> bool:
+    """Whether this newest job of a source refuses a new preparation with ``previous_outcome_unconfirmed``.
+
+    The one definition shared by preparation preview and operator archive, which
+    keeps such a row so archiving never unblocks its source.
+    """
+    return (
+        job is not None
+        and job["status"] in {"failed", "attention_required"}
+        and job["reason"] not in {"launch_failed", "operator_released"}
+    )
+
+
 def source_history(source_key: str) -> dict | None:
     with _connection() as connection:
         return (
@@ -596,20 +609,22 @@ ARCHIVE_COLUMNS = ("job_id", "source_key", "plan_id", "context_digest", "payload
 
 
 def _archive_selection(connection) -> tuple[list[tuple], int]:
-    """Validate every row; select released rows that are not the newest of their source.
+    """Validate every row; select released rows that admission no longer consults.
 
-    Returns the selected ``(rowid, job_id, source_key, plan_id, context_digest,
-    payload)`` rows in rowid order and the total row count. One invalid row
-    anywhere refuses the whole selection with ``store_unavailable``.
+    A released row is selected unless it is the newest row of its source and
+    ``blocks_readmission``: archiving then never changes whether a source is
+    blocked. Returns the selected ``(rowid, job_id, source_key, plan_id,
+    context_digest, payload)`` rows in rowid order and the total row count. One
+    invalid row anywhere refuses the whole selection with ``store_unavailable``.
     """
     rows = connection.execute(
         "SELECT rowid, job_id, source_key, plan_id, context_digest, payload, slot FROM jobs ORDER BY rowid"
     ).fetchall()
-    newest: dict[str, int] = {}
+    newest: dict[str, tuple[int, dict | None]] = {}
     for row in rows:
-        _decode(row[1:])
-        newest[row[2]] = row[0]
-    selected = [row[:6] for row in rows if row[6] is None and newest[row[2]] != row[0]]
+        newest[row[2]] = (row[0], _decode(row[1:]))
+    kept = {rowid for rowid, job in newest.values() if blocks_readmission(job)}
+    selected = [row[:6] for row in rows if row[6] is None and row[0] not in kept]
     return selected, len(rows)
 
 
@@ -633,7 +648,7 @@ def _delete_archived(connection, selected: list[tuple]) -> None:
 
 
 def archive_rows(write: Callable[[list[dict]], object]) -> tuple[int, int]:
-    """Archive released, non-newest rows; only the operator recovery command calls this.
+    """Archive the rows ``_archive_selection`` selects; only the operator recovery command calls this.
 
     Inside one write transaction: select and validate, hand the stored column
     values (rowid order) to ``write``, which must persist and verify them or

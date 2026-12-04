@@ -293,7 +293,7 @@ class _ArchiveWriter:
 
 
 def archive(*, confirm: bool = False) -> dict:
-    """Preview (default) or perform the archive of released, non-newest jobs.
+    """Preview (default) or perform the archive of released jobs that no longer block their source.
 
     Preview returns the contract's preview fields, confirm its confirmed
     fields; both add ``refusal`` (None or one of ``ARCHIVE_REFUSALS``).

@@ -19,7 +19,7 @@ Date: 2026-12-04. Specification approved by the operator; implementation authori
 
 ## Phase 3: Archive
 
-- [x] T010 RED: full reduced-limit store, slot-holding and newest-per-source rows retained, failure paths remove nothing (FR-008, FR-009, SC-004).
+- [x] T010 RED: full reduced-limit store, slot-holding rows and newest rows that still block their source retained (rule narrowed 2026-12-04, see spec Resolved Decisions), failure paths remove nothing (FR-008, FR-009, SC-004).
 - [x] T011 Archive selection, exclusive file write, read-back comparison and transactional removal (FR-008).
 - [x] T012 Thin CLI `archive` subcommand and its tests (FR-001, FR-008).
 - [x] T013 GREEN: capacity refusal test unedited; admission restored after archive (FR-009, SC-004).

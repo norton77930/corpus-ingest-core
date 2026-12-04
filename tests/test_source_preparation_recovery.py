@@ -408,31 +408,31 @@ def test_archive_restores_admission_at_the_job_limit(tmp_data_dirs, monkeypatch)
         jobs.admit(plan("555555555"))
     original = rows(tmp_data_dirs)
     result = recovery().archive(confirm=True)
-    assert result["refusal"] is None and result["archived"] == 3 and result["retained"] == 4
+    assert result["refusal"] is None and result["archived"] == 7 and result["retained"] == 0
     [archive] = archive_files(tmp_data_dirs)
     assert result["archive_file"] == "preparation-jobs/archive/" + archive.name
     assert re.fullmatch(r"jobs-archive-\d{8}T\d{6}Z-[0-9a-f]{8}\.jsonl", archive.name)
     assert result["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
     archived = lines(archive)
-    assert [line["job_id"] for line in archived] == [ids[name] for name in ("A1", "A2", "D1")]
+    assert [line["job_id"] for line in archived] == [ids[name] for name in ("A1", "A2", "A3", "B", "D1", "D2", "C1")]
     assert all(list(line) == list(COLUMNS) for line in archived)
     remaining = rows(tmp_data_dirs)
-    assert [row["job_id"] for row in remaining] == [ids[name] for name in ("A3", "B", "D2", "C1")]
+    assert remaining == []
     assert sorted(archived + remaining, key=lambda r: r["job_id"]) == sorted(original, key=lambda r: r["job_id"])
     assert len(archived) + len(remaining) == len(original)
     assert jobs.admit(plan("555555555"))[1] is True
 
 
-def test_archive_keeps_slot_holder_and_newest_row_per_source(tmp_data_dirs, monkeypatch):
+def test_archive_keeps_slot_holder_and_moves_non_blocking_newest_rows(tmp_data_dirs, monkeypatch):
     jobs = ledger()
     ids = populate(monkeypatch, slot_holder=True)
     assert jobs.load(ids["D1"])["reason"] == "operator_released"
     result = recovery().archive(confirm=True)
-    assert result["archived"] == 4 and result["retained"] == 4
-    assert {row["job_id"] for row in rows(tmp_data_dirs)} == {ids[name] for name in ("A3", "B", "D2", "C2")}
+    assert result["archived"] == 7 and result["retained"] == 1
+    assert {row["job_id"] for row in rows(tmp_data_dirs)} == {ids["C2"]}
     assert jobs.active_job()["job_id"] == ids["C2"]
     assert jobs.load(ids["D1"]) is None and jobs.inspect(ids["A1"])["reason"] == "not_found"
-    assert jobs.source_history("x-video:https://x.com/demo/status/111111111")["job_id"] == ids["A3"]
+    assert jobs.source_history("x-video:https://x.com/demo/status/111111111") is None
     assert jobs.source_history("x-video:https://x.com/demo/status/333333333")["job_id"] == ids["C2"]
 
 
@@ -442,8 +442,8 @@ def test_archive_preview_writes_nothing(tmp_data_dirs, monkeypatch):
     before = snapshot(tmp_data_dirs)
     result = recovery().archive()
     assert result == dict(
-        candidates=4,
-        retained=4,
+        candidates=7,
+        retained=1,
         job_limit=jobs.MAX_JOBS,
         archive_directory="preparation-jobs/archive",
         would_change=True,
@@ -458,7 +458,7 @@ def test_archive_without_store_or_candidates_writes_nothing(tmp_data_dirs):
     result = recovery().archive(confirm=True)
     assert result == dict(archived=0, retained=0, archive_file=None, archive_sha256=None, refusal=None)
     assert not (tmp_data_dirs / "preparation-jobs").exists()
-    terminal("111111111")
+    finished("111111111")  # its only row still blocks the source, so it is no candidate
     before = snapshot(tmp_data_dirs)
     assert recovery().archive()["would_change"] is False
     result = recovery().archive(confirm=True)
@@ -503,7 +503,7 @@ def test_archive_delete_failure_rolls_back_and_keeps_the_file(tmp_data_dirs, mon
     [archive] = archive_files(tmp_data_dirs)
     assert result["archive_file"] == "preparation-jobs/archive/" + archive.name
     assert result["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
-    assert len(lines(archive)) == 4
+    assert len(lines(archive)) == 7
 
 
 def test_invalid_row_anywhere_refuses_and_changes_nothing(tmp_data_dirs, monkeypatch):
@@ -565,13 +565,127 @@ def test_kill_between_sync_and_commit_leaves_ledger_and_rerun_archives_again(tmp
     process = subprocess.run([sys.executable, str(script)], env=environment, capture_output=True, timeout=60)
     assert process.returncode == 3, process.stderr
     [first] = archive_files(tmp_data_dirs)
-    assert [line["job_id"] for line in lines(first)] == [original[0]["job_id"]]
+    assert [line["job_id"] for line in lines(first)] == [row["job_id"] for row in original]
     assert rows(tmp_data_dirs) == original
     result = recovery().archive(confirm=True)
-    assert result["archived"] == 1 and result["retained"] == len(original) - 1
+    assert result["archived"] == len(original) and result["retained"] == 0
     [second] = [path for path in archive_files(tmp_data_dirs) if path != first]
     assert lines(second) == lines(first)
-    assert rows(tmp_data_dirs) == original[1:]
+    assert rows(tmp_data_dirs) == []
+
+
+# Narrowed retention (owner ruling 2026-12-04, review finding I1): a finished row
+# stays only while admission would still consult it to block its source.
+
+
+def finished(source, reason="execution_failed"):
+    """One released row: ``transcript_ready`` when reason is ``validated``, otherwise failed with that reason."""
+    jobs = ledger()
+    job, _ = jobs.admit(plan(source))
+    owned = jobs.claim(job["job_id"])
+    if reason == "validated":
+        jobs.update(job["job_id"], owned["owner_token"], status="validating")
+        jobs.update(job["job_id"], owned["owner_token"], status="transcript_ready", release=True)
+    else:
+        jobs.update(job["job_id"], owned["owner_token"], status="failed", reason=reason, release=True)
+    return job["job_id"]
+
+
+def key(source):
+    return f"x-video:https://x.com/demo/status/{source}"
+
+
+def test_archive_frees_a_full_store_of_one_finished_job_per_source(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    monkeypatch.setattr(jobs, "MAX_JOBS", 3)
+    ids = [finished(source, "validated") for source in ("111111111", "222222222", "333333333")]
+    with pytest.raises(jobs.PreparationError, match="capacity_exceeded"):
+        jobs.admit(plan("555555555"))
+    original = rows(tmp_data_dirs)
+    assert recovery().archive()["candidates"] == 3
+    result = recovery().archive(confirm=True)
+    assert result["refusal"] is None and (result["archived"], result["retained"]) == (3, 0)
+    [archive] = archive_files(tmp_data_dirs)
+    archived, remaining = lines(archive), rows(tmp_data_dirs)
+    assert [line["job_id"] for line in archived] == ids and remaining == []
+    assert archived + remaining == original
+    assert jobs.admit(plan("555555555"))[1] is True
+
+
+def test_archive_keeps_a_blocking_newest_row_and_its_source_stays_blocked(configured_source, monkeypatch):
+    from corpus_ingest_core import source_preparation as core
+
+    jobs = ledger()
+    older = _submitted(monkeypatch)["job_id"]
+    jobs.refuse_launch(older)
+    newest = _submitted(monkeypatch)["job_id"]
+    owned = jobs.claim(newest)
+    jobs.update(newest, owned["owner_token"], status="failed", reason="execution_failed", release=True)
+    assert core.prepare_learning_source(URL)["reason"] == "previous_outcome_unconfirmed"
+    result = recovery().archive(confirm=True)
+    assert (result["archived"], result["retained"]) == (1, 1)
+    assert jobs.load(older) is None and jobs.load(newest)["reason"] == "execution_failed"
+    blocked = core.prepare_learning_source(URL)
+    assert (blocked["status"], blocked["reason"]) == ("blocked", "previous_outcome_unconfirmed")
+
+
+def test_archive_moves_newest_rows_with_exempt_reasons(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    launch_failed = terminal("111111111")
+    blocking = finished("333333333")
+    released, _ = jobs.admit(plan("222222222"))
+    stale(monkeypatch)
+    assert confirm(released["job_id"])["released"] is True
+    assert recovery().archive()["candidates"] == 2
+    result = recovery().archive(confirm=True)
+    assert (result["archived"], result["retained"]) == (2, 1)
+    [archive] = archive_files(tmp_data_dirs)
+    assert [line["job_id"] for line in lines(archive)] == [launch_failed, released["job_id"]]
+    assert [row["job_id"] for row in rows(tmp_data_dirs)] == [blocking]
+
+
+def test_archive_never_changes_whether_a_source_is_blocked(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    finished("111111111")
+    terminal("111111111")
+    terminal("222222222")
+    kept = [finished("222222222")]
+    finished("333333333", "validated")
+    finished("444444444", "validated")
+    finished("444444444", "operator_released")
+    finished("666666666", "validation_failed")
+    kept.append(finished("666666666", "execution_failed"))
+    kept.append(stuck("uncertain")["job_id"])
+    sources = ("111111111", "222222222", "333333333", "444444444", "666666666", "123456789")
+    before = {source: jobs.blocks_readmission(jobs.source_history(key(source))) for source in sources}
+    assert before == {source: source in {"222222222", "666666666", "123456789"} for source in sources}
+    assert recovery().archive(confirm=True)["retained"] == len(kept)
+    assert {row["job_id"] for row in rows(tmp_data_dirs)} == set(kept)
+    assert {source: jobs.blocks_readmission(jobs.source_history(key(source))) for source in sources} == before
+
+
+def test_archive_of_the_newest_row_lets_a_later_admission_reuse_its_rowid(tmp_data_dirs, monkeypatch):
+    jobs = ledger()
+    blocking = finished("999999999")
+    old_a = terminal("111111111")
+    old_b = finished("222222222", "validated")
+    before = snapshot(tmp_data_dirs)
+    preview = recovery().archive()
+    assert (preview["candidates"], preview["retained"]) == (2, 1) and snapshot(tmp_data_dirs) == before
+    assert recovery().archive(confirm=True)["archived"] == 2
+    new_a = finished("111111111", "validated")
+    new_b = jobs.admit(plan("222222222"))[0]["job_id"]
+    with sqlite3.connect(store(tmp_data_dirs)) as connection:
+        rowids = dict(connection.execute("SELECT job_id, rowid FROM jobs").fetchall())
+    assert (rowids[blocking], rowids[new_a], rowids[new_b]) == (1, 2, 3)  # 2 and 3 belonged to old_a and old_b
+    assert jobs.source_history(key("111111111"))["job_id"] == new_a
+    assert jobs.source_history(key("222222222"))["job_id"] == new_b and jobs.active_job()["job_id"] == new_b
+    assert jobs.inspect(new_a)["status"] == "transcript_ready" and jobs.inspect(new_b)["status"] == "queued"
+    assert jobs.inspect(old_a)["reason"] == "not_found" and jobs.inspect(old_b)["reason"] == "not_found"
+    result = recovery().archive(confirm=True)
+    assert (result["archived"], result["retained"]) == (1, 2)
+    assert {row["job_id"] for row in rows(tmp_data_dirs)} == {blocking, new_b}
+    assert jobs.active_job()["job_id"] == new_b
 
 
 def test_cli_archive_preview_confirm_and_refusal(tmp_data_dirs, monkeypatch, capsys):
@@ -579,12 +693,12 @@ def test_cli_archive_preview_confirm_and_refusal(tmp_data_dirs, monkeypatch, cap
     owner_tokens = [json.loads(row["payload"])["owner_token"] for row in rows(tmp_data_dirs)]
     before = snapshot(tmp_data_dirs)
     code, out, preview = _run(capsys, ["archive"])
-    assert code == 0 and preview["candidates"] == 4 and snapshot(tmp_data_dirs) == before
+    assert code == 0 and preview["candidates"] == 7 and snapshot(tmp_data_dirs) == before
     code, out, done = _run(capsys, ["archive", "--confirm"])
-    assert code == 0 and done["archived"] == 4 and done["archive_file"].startswith("preparation-jobs/archive/")
+    assert code == 0 and done["archived"] == 7 and done["archive_file"].startswith("preparation-jobs/archive/")
     assert str(tmp_data_dirs) not in out and str(tmp_data_dirs).replace("\\", "\\\\") not in out
     assert not any(token in out for token in owner_tokens)
     with sqlite3.connect(store(tmp_data_dirs)) as connection:
-        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["B"]))
+        connection.execute("UPDATE jobs SET payload=? WHERE job_id=?", ("{}", ids["C2"]))
     code, out, refused = _run(capsys, ["archive", "--confirm"])
     assert code == 1 and refused["refusal"] == "store_unavailable"

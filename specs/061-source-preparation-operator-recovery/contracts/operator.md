@@ -41,7 +41,7 @@ A build older than this feature cannot decode a row with reason `operator_releas
 
 ## Archive
 
-Candidates: rows whose slot is released, excluding the newest row of each source. Rows holding the slot are never candidates. If any row in the ledger fails validation the command refuses with `store_unavailable` and changes nothing.
+Candidates: rows whose slot is released, excluding the newest row of a source when it still blocks that source with `previous_outcome_unconfirmed` (status `failed` or `attention_required`, reason neither `launch_failed` nor `operator_released`; the same rule admission applies). Archiving therefore never changes whether a source is blocked. Rows holding the slot are never candidates. `retained` counts the slot holder and the kept blocking rows; when it equals `job_limit`, archive cannot make room. If any row in the ledger fails validation the command refuses with `store_unavailable` and changes nothing.
 
 Preview fields: `candidates`, `retained`, `job_limit`, `archive_directory` (relative to the data directory), `would_change`.
 

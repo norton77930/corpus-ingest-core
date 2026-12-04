@@ -18,7 +18,7 @@ Use it when the one preparation slot stays occupied, or the store stops acceptin
 
 For the first four, use [release](#release-a-slot). For `capacity_exceeded`, use [archive](#archive-finished-jobs).
 
-Release helps `previous_outcome_unconfirmed` only when the blocking job still holds the slot. A source whose last job failed with another reason and already released its slot is not unblocked by release (`slot_not_held`) or by archive (the newest row of each source is kept). This is a known limit that SPEC061 does not change.
+Release helps `previous_outcome_unconfirmed` only when the blocking job still holds the slot. A source whose last job failed with another reason and already released its slot is not unblocked by release (`slot_not_held`) or by archive (a row that still blocks its source is kept). This is a known limit that SPEC061 does not change.
 
 ## Check that no preparation worker is running
 
@@ -126,7 +126,7 @@ The command re-reads the row and repeats every check inside one ledger write tra
 
 Archive moves old finished rows out of the ledger so a full store admits jobs again.
 
-Candidates are rows whose slot is released, except the newest row of each source. Rows that hold the slot are never candidates. If any row in the ledger fails validation, the command refuses with `store_unavailable` and changes nothing.
+Candidates are rows whose slot is released, except the newest row of a source when that row still blocks the source with `previous_outcome_unconfirmed` (status `failed` or `attention_required`, reason neither `launch_failed` nor `operator_released`). So archive never unblocks a source, and the last job of a finished source can be archived too. Rows that hold the slot are never candidates. If any row in the ledger fails validation, the command refuses with `store_unavailable` and changes nothing.
 
 ### 1. Preview
 
@@ -135,6 +135,8 @@ python scripts/recover_source_preparation.py archive
 ```
 
 Fields: `candidates` (rows that would move), `retained` (rows that would stay), `job_limit` (1024), `archive_directory` (relative to the data directory) and `would_change`. Nothing is written.
+
+`retained` is the slot holder plus the rows that still block their source. If it equals `job_limit`, archive cannot make room: those sources stay blocked, which SPEC061 does not change.
 
 ### 2. Confirm
 

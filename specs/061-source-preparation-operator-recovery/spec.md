@@ -37,7 +37,7 @@ The store has reached its job limit. The operator previews an archive of finishe
 
 Independent test: a ledger at a reduced limit with finished, released and slot-holding rows.
 
-Acceptance: preview writes nothing and reports how many rows would move and where; confirmation writes the selected rows to an archive file, reads the archive back and compares it before removing those rows in one transaction; a row that holds the slot, and the newest row of each source, are never archived; a failed write or mismatch removes nothing.
+Acceptance: preview writes nothing and reports how many rows would move and where; confirmation writes the selected rows to an archive file, reads the archive back and compares it before removing those rows in one transaction; a row that holds the slot, and the newest row of a source when it still blocks that source with `previous_outcome_unconfirmed`, are never archived; a failed write or mismatch removes nothing.
 
 ### Edge Cases
 
@@ -58,7 +58,7 @@ No automatic release, retry, lease stealing, cleanup, repair or purge: every cha
 - **FR-005**: A release keeps the row, frees the slot, sets a non-ready status and a new fixed reason `operator_released`, and records the time. It never marks a job ready.
 - **FR-006**: A worker that later tries to update a released job is refused by the existing owner check and exits without effects. This means no effects on the ledger; the worker may finish the file writes of its current stage before it next consults the ledger.
 - **FR-007**: The newest job of a source having reason `operator_released` does not raise `previous_outcome_unconfirmed`. Partial-artifact blocking is unchanged.
-- **FR-008**: Provide an operator archive command, preview by default, that moves terminal rows not holding the slot to an archive file inside the data directory and removes them from the ledger only after the archive is verified by reading it back. The newest row of each source stays.
+- **FR-008**: Provide an operator archive command, preview by default, that moves terminal rows not holding the slot to an archive file inside the data directory and removes them from the ledger only after the archive is verified by reading it back. A row not holding the slot stays only when it is the newest row of its source and still blocks that source with `previous_outcome_unconfirmed` (status `failed` or `attention_required`, reason neither `launch_failed` nor `operator_released`), so archiving never changes whether a source is blocked.
 - **FR-009**: The job limit keeps counting retained rows; SPEC054's "history is never purged" is amended to "never purged automatically; the operator may archive".
 - **FR-010**: Status inspection and the MCP tools stay read-only and unchanged in signature; they show a released job with its stored status and reason. Stores written before this feature stay readable without migration.
 - **FR-011**: Document the procedure in `docs/` and correct the statements in `docs/api.md`, `docs/mcp-usage.md` and the source-preparation Skill that operator inspection is required, so they name the command. Amend the SPEC054 lines this feature changes.
@@ -83,6 +83,7 @@ Job archive: an append-only file of terminal job records removed from the ledger
 2. **Archive in this feature (US3, FR-008/009)**: include it, or ship release only and leave capacity for later. Proposed: include; it is the only row-removing part and is reviewed separately.
 3. **Status after release (FR-005)**: `failed` or `attention_required`. Proposed: `failed` with reason `operator_released`, because the outcome is then settled.
 4. **Leftover partial files (US2)**: report only, or offer a separate confirmed removal. Proposed: report only in this feature.
+5. **Archive retention (FR-008), owner ruling 2026-12-04 after review finding I1**: the first rule kept the newest row of every source, so a full store of one finished job per source (the normal shape) had no candidates and stayed `capacity_exceeded`. Narrowed: the newest row of a source stays only while admission still consults it to block that source. Cost: a status query for an archived job id, including the last job of a source, answers `not_found`; the record is in the archive file.
 
 ## Assumptions
 
