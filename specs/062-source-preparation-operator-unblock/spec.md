@@ -1,6 +1,6 @@
 # Feature Specification: Operator unblock of a source whose last preparation failed
 
-Date: 2026-12-04 | Status: Draft; awaiting the operator's approval | Branch: spec-062-source-preparation-unblock
+Date: 2026-12-04 | Status: Approved 2026-12-04; implementation in progress | Branch: spec-062-source-preparation-unblock
 
 ## Context
 
@@ -73,7 +73,7 @@ Operator unblock: a recorded, operator-confirmed decision that a failed job, who
 - **SC-004**: A reduced-limit store full of blocking rows admits a new job after unblock and archive, and the archive plus the remaining ledger contain every original job record.
 - **SC-005**: The MCP registry, tool order and signatures are unchanged.
 
-## Decisions for the operator (proposals; nothing is implemented before approval)
+## Resolved Decisions (operator approved the proposals on 2026-12-04)
 
 1. **Command shape**: a new `unblock` operation beside `release` and `archive`, or widening `release` so it also accepts a job with a free slot. Proposed: a separate `unblock`. `release` asks the operator to confirm that a worker has stopped and checks process liveness; here the worker has already ended and recorded its own outcome, so those questions do not apply, and one command with two meanings is easier to misuse.
 2. **What is recorded**: reuse the reason `operator_released`, or add a new reason such as `operator_unblocked`. Proposed: reuse. A new reason value would be rejected as an invalid row by the SPEC061 build, and the admission and archive rules already treat `operator_released` as non-blocking. Cost: the ledger row no longer shows why the job failed; the command output shows it at the time of the change, and the row keeps its status `failed`.
@@ -83,4 +83,4 @@ Operator unblock: a recorded, operator-confirmed decision that a failed job, who
 
 ## Assumptions
 
-The operator runs the command at a terminal on the machine that owns the data directory. One operator acts at a time; the ledger's write transaction serializes concurrent commands. A job that recorded `failed` with a free slot has no running worker: the worker writes that outcome as its last ledger action. Constitution reviewed without amendment. plan.md, contracts and tasks.md follow after approval.
+The operator runs the command at a terminal on the machine that owns the data directory. One operator acts at a time; the ledger's write transaction serializes concurrent commands. A job that recorded `failed` with a free slot has no running worker: the worker writes that outcome as its last ledger action. Constitution reviewed without amendment. See plan.md, contracts/operator.md and tasks.md.
