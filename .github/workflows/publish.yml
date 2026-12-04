@@ -11,6 +11,18 @@ name: publish
 # Deliberately triggered by `release: published` rather than by a tag push. A
 # tag can be pushed by accident; publishing a release is a separate, explicit
 # act, and a version on PyPI can never be replaced.
+#
+# A manual run (workflow_dispatch) is a build rehearsal only: it builds and
+# uploads the artifact to the run, and the publish job is skipped. A manual run
+# has no release tag to compare the version against, so letting it reach PyPI
+# would bypass the one check that stops a wrong version being published.
+#
+# That guard only protects runs that use this copy of the file. A manual run
+# can be started from any branch or tag, and it runs that ref's copy -- an old
+# branch still carries the unguarded workflow. The `pypi` environment must
+# therefore be restricted to `v*` tags in the repository settings; see
+# docs/releasing.md. That restriction, not this file, is what stops an old
+# branch.
 
 on:
   release:
@@ -56,6 +68,8 @@ jobs:
 
   publish:
     needs: build
+    # Only a published release reaches PyPI; see the note above the triggers.
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

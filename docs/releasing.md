@@ -22,9 +22,16 @@ grants a workflow permission to publish under a name that is claimed forever.
    | Environment name | `pypi` |
 
 4. In GitHub: **Settings → Environments → New environment**, named `pypi`.
-   Adding yourself as a required reviewer there means every publish waits for a
-   click. Recommended: it is the last point at which a mistaken release can be
-   stopped.
+   - **Required:** under *Deployment branches and tags*, choose *Selected
+     branches and tags* and add the tag rule `v*`, with no branch rule. The
+     workflow can be started by hand from any branch, and a run uses that
+     branch's copy of `publish.yml`; a branch older than the publish guard
+     would upload without the version check. This rule is what refuses it.
+     Do this before step 2, not after: a job that names a missing environment
+     makes GitHub create it with no rules at all.
+   - **Recommended:** add yourself as a required reviewer, so every publish
+     waits for a click. It is the last point at which a mistaken release can
+     be stopped.
 
 No API token is created, stored, or rotated. PyPI verifies the workflow's
 identity through OIDC, so there is no secret in this repository to leak.
@@ -38,7 +45,7 @@ half-published.
 1. Update `CHANGELOG.md`: move `Unreleased` items under the new version with
    today's date, and add the comparison link at the bottom.
 2. Bump `version` in `pyproject.toml`.
-3. Commit, open a PR, and let CI go green on all four jobs.
+3. Commit, open a PR, and let CI go green on every job (lint, types, tests).
 4. Merge.
 5. Tag the merge commit and push it:
 
@@ -53,6 +60,12 @@ half-published.
    replaced or re-uploaded.
 
 The workflow refuses to publish if the built version does not match the tag.
+
+Running the workflow by hand (**Actions → publish → Run workflow**) is a build
+rehearsal when started from `main` or any ref that contains the publish guard:
+it builds the package and attaches it to the run, and skips the upload. A
+branch older than the guard is stopped only by the `v*` tag rule on the `pypi`
+environment (one-time setup, step 4).
 
 ## Version numbers
 
