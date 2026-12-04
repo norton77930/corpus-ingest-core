@@ -56,7 +56,7 @@ No automatic release, retry, lease stealing, cleanup, repair or purge: every cha
 - **FR-003**: Confirmation requires an explicit operator acknowledgement that the worker has stopped, bound to the same job id.
 - **FR-004**: Refuse release when the job does not hold the slot, when its heartbeat is newer than the stale threshold, or when its recorded worker process is observed running. A running process with a stale heartbeat may be released only with a second explicit acknowledgement that the process id belongs to something else.
 - **FR-005**: A release keeps the row, frees the slot, sets a non-ready status and a new fixed reason `operator_released`, and records the time. It never marks a job ready.
-- **FR-006**: A worker that later tries to update a released job is refused by the existing owner check and exits without effects.
+- **FR-006**: A worker that later tries to update a released job is refused by the existing owner check and exits without effects. This means no effects on the ledger; the worker may finish the file writes of its current stage before it next consults the ledger.
 - **FR-007**: The newest job of a source having reason `operator_released` does not raise `previous_outcome_unconfirmed`. Partial-artifact blocking is unchanged.
 - **FR-008**: Provide an operator archive command, preview by default, that moves terminal rows not holding the slot to an archive file inside the data directory and removes them from the ledger only after the archive is verified by reading it back. The newest row of each source stays.
 - **FR-009**: The job limit keeps counting retained rows; SPEC054's "history is never purged" is amended to "never purged automatically; the operator may archive".

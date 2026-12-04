@@ -27,14 +27,14 @@ Fixed refusal reasons, checked in this order:
 | `worker_running` | the recorded process is observed `running` or `unknown` and `--pid-reused-ack` is absent or names another pid |
 | `acknowledgement_required` | `--confirm` without `--worker-stopped-ack` equal to the job id |
 
-A confirmed release re-reads the row and repeats every check inside one ledger write transaction. It then stores `status=failed`, `reason=operator_released`, `slot_state=released`, a new `updated_at`, and leaves every other field, including `heartbeat_at`, `worker_pid`, `stage` and the plan, unchanged. It ends no process, deletes no file and starts no worker.
+A confirmed release re-reads the row and repeats every check inside one ledger write transaction. It then stores `status=failed`, `reason=operator_released`, `slot_state=released`, a new `updated_at`, and leaves every other field, including `heartbeat_at`, `worker_pid`, `stage` and the plan, unchanged. It ends no process, deletes no file and starts no worker. A worker that is still alive consults the ledger only at stage boundaries, so it finishes its current stage (download, transcription or run report) and keeps writing files until then, while another job can be admitted.
 
-Process observation: on Windows, open the process with query-limited access and read its exit code; on POSIX, signal 0. A permission error counts as `running`. Any other failure is `unknown`. No new dependency.
+Process observation: on Windows, open the process with query-limited access and read its exit code; on POSIX, signal 0. A permission error counts as `running`. Any other failure is `unknown`. No new dependency. Observation is local to the host and process-id namespace of the command: a worker in WSL or a container reads `not_running` from Windows, and on POSIX an unreaped zombie reads `running`.
 
 After a release:
 
 - a late `update` or `claim` by the old worker is refused with `owner_unavailable`;
-- the newest job of a source with reason `operator_released` does not raise `previous_outcome_unconfirmed`;
+- the newest job of a source with reason `operator_released` does not raise `previous_outcome_unconfirmed`; a source whose last job failed with another reason and already released its slot is not unblocked by release or archive (known limit);
 - partial-artifact blocking is unchanged.
 
 A build older than this feature cannot decode a row with reason `operator_released` and reports `store_unavailable` for it. Downgrade is not supported.
@@ -51,6 +51,8 @@ A confirmed archive, inside one ledger write transaction:
 2. flushes and syncs the file, reopens it, and compares every line with the selected rows;
 3. deletes exactly those rows, checking the affected-row count;
 4. commits.
+
+Run it only when no preparation job is active: it holds the ledger write lock throughout, and a worker write that waits more than 1 second fails. After the archive, a status query for an archived job id answers `not_found`.
 
 A failure in step 1 or 2 removes nothing; a file created by the failed run is deleted if it can be. A failure in step 3 or 4 rolls the ledger back and leaves the archive file, so no record exists only in a deleted state. Archive files are never rewritten, merged or read by any other feature.
 

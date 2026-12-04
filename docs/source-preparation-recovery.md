@@ -18,6 +18,8 @@ Use it when the one preparation slot stays occupied, or the store stops acceptin
 
 For the first four, use [release](#release-a-slot). For `capacity_exceeded`, use [archive](#archive-finished-jobs).
 
+Release helps `previous_outcome_unconfirmed` only when the blocking job still holds the slot. A source whose last job failed with another reason and already released its slot is not unblocked by release (`slot_not_held`) or by archive (the newest row of each source is kept). This is a known limit that SPEC061 does not change.
+
 ## Check that no preparation worker is running
 
 The worker script is `scripts/run_source_preparation_worker.py`. List processes that run it. An empty list is what you want.
@@ -37,6 +39,8 @@ pgrep -af run_source_preparation_worker.py
 ```
 
 If a worker is running, let it finish or stop it yourself. The recovery command never ends a process.
+
+Process observation is local to the host and process-id namespace where the command runs. A worker that runs in WSL or a container looks `not_running` from Windows PowerShell, so run the check and the recovery command where the worker ran. On POSIX, a killed worker that its parent has not yet reaped (a zombie) still reads as `running`.
 
 ## Release a slot
 
@@ -103,7 +107,8 @@ The command re-reads the row and repeats every check inside one ledger write tra
 - The row stays in history with `status=failed`, `reason=operator_released`, `slot_state=released` and a new `updated_at`.
 - Every other field stays as it was, including `heartbeat_at`, `worker_pid`, `stage` and the plan.
 - A late update or claim by the old worker is refused with `owner_unavailable`.
-- The next preparation request for any source is admitted.
+- The slot is free, so the next preparation request for any source is no longer refused as `busy`. It can still be refused for other reasons, for example `capacity_exceeded` or leftover partial files (`partial_artifacts`).
+- A worker that is in fact still alive does not stop at once. It checks the ledger only at stage boundaries, so it finishes its current stage (download, transcription or run report) and keeps writing files until then, while another job may already be admitted. This is why the acknowledgement must be true.
 - A new request for the same source is no longer blocked by `previous_outcome_unconfirmed` because of this job.
 
 ### What never changes
@@ -133,6 +138,8 @@ Fields: `candidates` (rows that would move), `retained` (rows that would stay), 
 
 ### 2. Confirm
 
+Run a confirmed archive only when no preparation job is active. It holds the ledger write lock while it writes and verifies the file, and a worker write that waits more than 1 second fails. That job then fails, ends `attention_required` once it has started writing files (or stays stale if its final write also fails), and needs a release.
+
 ```powershell
 python scripts/recover_source_preparation.py archive --confirm
 ```
@@ -144,7 +151,7 @@ In one ledger write transaction the command:
 3. deletes exactly those rows;
 4. commits.
 
-Output: `archived`, `retained`, `archive_file` (relative) and `archive_sha256`. Keep the file. Archive files are never rewritten, merged or read by any other feature.
+Output: `archived`, `retained`, `archive_file` (relative) and `archive_sha256`. Keep the file. Archive files are never rewritten, merged or read by any other feature. After the archive, a status query for an archived job id answers `not_found`; the record is in the archive file.
 
 Both outputs carry a `refusal` field, null on success. The command exits 1 when it is set:
 

@@ -104,3 +104,12 @@ def test_spec054_amendments_keep_original_wording_and_name_spec061():
         assert phrase in worker, phrase
     for text in (model, worker):
         assert "SPEC061" in text and "2026-12-04" in text
+
+
+def test_spec054_never_purged_statements_all_carry_the_spec061_note():
+    unamended = []
+    for path in sorted((ROOT / "specs/054-source-preparation-jobs").rglob("*.md")):
+        for number, line in enumerate(_read(path).splitlines(), start=1):
+            if ("never purged" in line or "retained without purge" in line) and "SPEC061" not in line:
+                unamended.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
+    assert not unamended, unamended
