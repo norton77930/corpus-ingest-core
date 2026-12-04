@@ -24,6 +24,6 @@ Date: 2026-12-04. Specification approved by the operator; implementation authori
 ## Phase 4: Closeout
 
 - [x] T011 Fresh-context code review and architecture review, focused fixes (FR-010).
-- [ ] T012 Full pytest, ruff, mypy for both platforms, compileall; actual results recorded (FR-010, SC-003, SC-005).
+- [x] T012 Full pytest, ruff, mypy for both platforms, compileall; actual results recorded (FR-010, SC-003, SC-005). Windows workstation, on e000a75: full pytest 3162 passed, 28 skipped, 0 failed; ruff check, ruff format --check, mypy linux and win32, compileall clean. CI run 47365283765 on PR #17: seven checks pass.
 
 Dependencies: Phase 2 and Phase 3 share no file and may run side by side. No confirmed run on real data.
