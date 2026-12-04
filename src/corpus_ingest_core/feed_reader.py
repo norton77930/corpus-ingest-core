@@ -87,7 +87,11 @@ def _normalize_episode(podcast_id: str, episode_prefix: str, entry: Any, index: 
 
 
 def _episode_ref_from_title(title: str, episode_prefix: str) -> str | None:
-    match = re.search(rf"\b{re.escape(episode_prefix)}\s*(\d+)\b", title, re.IGNORECASE)
+    match = re.search(
+        rf"(?<![A-Za-z0-9_]){re.escape(episode_prefix)}\s*(\d+)(?![A-Za-z0-9_])",
+        title,
+        re.IGNORECASE,
+    )
     if match is None:
         return None
     return f"{episode_prefix.upper()}{match.group(1)}"

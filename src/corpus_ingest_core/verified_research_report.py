@@ -21,6 +21,7 @@ from .canonical_transcript import (
 from .errors import VerifiedResearchReportInputError
 from .path_rename_retry import replace_with_retry
 from .report_safety import (
+    API_KEY_LIKE_PATTERN,
     OMITTED_VALUE,
     contains_sensitive_text,
     matched_investment_advice_guard,
@@ -44,7 +45,6 @@ from .verified_research_lineage import (
 REPORT_SCHEMA_VERSION = "latest-episode-verified-research-report-v1"
 REPORT_VERSION_PREFIX = "v1"
 _TIMESTAMP_PATTERN = re.compile(r"^\[\d{2}:\d{2}:\d{2}\s*-\s*\d{2}:\d{2}:\d{2}\]$")
-_SECRET_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]+", re.IGNORECASE)
 _FORBIDDEN_TEXT = (
     "traceback",
     "raw transcript",
@@ -1301,7 +1301,7 @@ def _safe_path(path: Path) -> str:
         not value
         or "?" in value
         or "#" in value
-        or _SECRET_PATTERN.search(value)
+        or API_KEY_LIKE_PATTERN.search(value)
         or any(fragment in lowered for fragment in _FORBIDDEN_TEXT)
         or any(ord(character) < 32 for character in value)
     ):

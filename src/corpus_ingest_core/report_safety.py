@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_API_KEY_LIKE_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b", re.IGNORECASE)
+API_KEY_LIKE_PATTERN = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}", re.IGNORECASE)
 _PRIVATE_KEY_PATTERN = re.compile(r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE)
 _CREDENTIAL_ASSIGNMENT_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_-])(?:['\"])?(?:aws_secret_access_key|aws_access_key_id|api[_-]?key|"
@@ -189,7 +189,7 @@ def contains_sensitive_text(value: object, *, reject_any_uri: bool = False) -> b
         return True
     lowered = value.lower()
     return bool(
-        _API_KEY_LIKE_PATTERN.search(value)
+        API_KEY_LIKE_PATTERN.search(value)
         or _PRIVATE_KEY_PATTERN.search(value)
         or _CREDENTIAL_ASSIGNMENT_PATTERN.search(value)
         or _BEARER_TOKEN_PATTERN.search(value)

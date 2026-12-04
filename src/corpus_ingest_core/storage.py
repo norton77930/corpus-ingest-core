@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -496,6 +497,47 @@ def corpus_episode_seed_asset_path(podcast_id: str, episode_ref: str) -> Path:
         / "episode-seeds"
         / f"{_safe_episode_ref(episode_ref)}.episode-seed.json"
     )
+
+
+_EPISODE_SEED_SUFFIX = ".episode-seed.json"
+
+
+def seeded_episode_refs(podcast_id: str) -> frozenset[str]:
+    """Return the exact episode refs named by one podcast's episode seeds.
+
+    Seed file names are ``{episode_ref}.episode-seed.json`` and are never split
+    on ``__``, so they are the authority for refs that contain underscores.
+    """
+
+    if not isinstance(podcast_id, str) or not _SAFE_SLUG_PATTERN.fullmatch(podcast_id):
+        return frozenset()
+    seed_dir = CORPUS_DIR / podcast_id / "episode-seeds"
+    if not seed_dir.is_dir():
+        return frozenset()
+    refs: set[str] = set()
+    for path in seed_dir.iterdir():
+        name = path.name
+        if name.startswith(".") or not name.endswith(_EPISODE_SEED_SUFFIX):
+            continue
+        ref = name.removesuffix(_EPISODE_SEED_SUFFIX)
+        if is_safe_episode_ref(ref) and path.is_file():
+            refs.add(ref)
+    return frozenset(refs)
+
+
+def episode_ref_from_artifact_name(name: str, known_refs: Collection[str]) -> str | None:
+    """Return the episode ref of an ``{episode_ref}__{title_slug}{suffix}`` name.
+
+    A ref may itself contain ``_`` or ``__``, so every prefix that ends right
+    before a ``__`` is a candidate.  The longest candidate in ``known_refs``
+    wins; without a known match the first candidate is used.
+    """
+
+    candidates = [name[:index] for index in range(1, len(name)) if name[index : index + 2] == "__"]
+    if not candidates:
+        return None
+    known = [candidate for candidate in candidates if candidate in known_refs]
+    return max(known, key=len) if known else candidates[0]
 
 
 def corpus_episode_intake_run_asset_paths(

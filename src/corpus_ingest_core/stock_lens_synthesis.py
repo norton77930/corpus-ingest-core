@@ -22,7 +22,7 @@ from .local_env_names import (
 )
 from .models import StockLensSynthesisResult
 from .path_rename_retry import replace_with_retry
-from .report_safety import matched_investment_advice_guard, strip_safety_disclaimers
+from .report_safety import API_KEY_LIKE_PATTERN, matched_investment_advice_guard, strip_safety_disclaimers
 from .semantic_review_artifact import inspect_semantic_review
 from .semantic_summarizer import SEMANTIC_API_COST_ACK
 from .semantic_summary_identity import canonical_semantic_summary_path
@@ -35,7 +35,6 @@ INPUT_BOUNDARY = "phase-6f-stock-lens-json-only"
 REVIEWED_SEMANTIC_INPUT_BOUNDARY = "phase-6f-stock-lens-json-plus-reviewed-semantic-summary"
 
 SEMANTIC_CONTEXT_TRUNCATION_MARKER = "\n[semantic context truncated]"
-_SECRET_LIKE_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b")
 RISKS = [
     "Calls an external LLM API",
     "May incur API cost risk",
@@ -494,7 +493,7 @@ def _extract_semantic_context(summary_bytes: bytes, summary_path: Path) -> tuple
         raise StockLensSynthesisInputError(f"Could not read the semantic summary context: {summary_path}") from exc
 
     before_chunks = re.split(r"(?im)^##\s+Chunk Summaries\s*$", text, maxsplit=1)[0]
-    before_chunks = _SECRET_LIKE_PATTERN.sub("[redacted-secret]", before_chunks)
+    before_chunks = API_KEY_LIKE_PATTERN.sub("[redacted-secret]", before_chunks)
     warnings: list[str] = []
     if "[redacted-secret]" in before_chunks:
         warnings.append("secret-like value redacted from semantic context")

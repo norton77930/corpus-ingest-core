@@ -270,7 +270,8 @@ def _normalize_segments(segments: list[Any], problems: list[str]) -> list[_Norma
         try:
             start = float(segment["start"])
             end = float(segment["end"])
-            text = str(segment.get("text", "")).strip()
+            raw_text = segment.get("text", "")
+            text = ("" if raw_text is None else str(raw_text)).strip()
         except (KeyError, TypeError, ValueError):
             problems.append(f"segment {index} 缺少可解析 start/end/text。")
             continue
