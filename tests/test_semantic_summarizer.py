@@ -282,10 +282,10 @@ def test_semantic_summarizer_missing_api_key_raises_config_error(monkeypatch, tm
     from corpus_ingest_core.errors import LLMProviderConfigError
 
     _write_transcript(monkeypatch, tmp_path)
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
-    with pytest.raises(LLMProviderConfigError, match="OPENAI_API_KEY"):
+    with pytest.raises(LLMProviderConfigError, match="environment variable: API_KEY$"):
         semantic_summarizer.semantic_summarize_episode(
             "gooaye",
             "EP672",
@@ -297,7 +297,7 @@ def test_openai_provider_request_failure_raises_request_error(monkeypatch):
     from corpus_ingest_core.errors import LLMProviderRequestError
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
 
     class Response:
         status_code = 500
@@ -326,7 +326,7 @@ def test_openai_provider_request_failure_raises_request_error(monkeypatch):
 def test_openai_provider_omits_reasoning_effort_by_default(monkeypatch):
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     captured = {}
 
     class Response:
@@ -362,7 +362,7 @@ def test_openai_provider_omits_reasoning_effort_by_default(monkeypatch):
 def test_openai_provider_uses_requested_read_timeout(monkeypatch):
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     captured = {}
 
     class Response:
@@ -393,7 +393,7 @@ def test_openai_provider_uses_requested_read_timeout(monkeypatch):
 def test_openai_provider_sends_reasoning_effort_when_requested(monkeypatch):
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     captured = {}
 
     class Response:

@@ -68,7 +68,7 @@ semantic_summarize_episode(
     provider="openai-compatible",
     model=None,
     base_url=None,
-    api_key_env="OPENAI_API_KEY",
+    api_key_env="API_KEY",
     force=False,
     chunk_seconds=600,
     max_segments_per_chunk=120,
@@ -130,7 +130,7 @@ generate_stock_lens_synthesis_report(
     provider="openai-compatible",
     model=None,
     base_url=None,
-    api_key_env="OPENAI_API_KEY",
+    api_key_env="API_KEY",
     max_prompt_chars=24000,
 )
 run_research_workflow(
@@ -147,13 +147,13 @@ run_research_workflow(
     semantic_provider="openai-compatible",
     semantic_model=None,
     semantic_base_url=None,
-    semantic_api_key_env="OPENAI_API_KEY",
+    semantic_api_key_env="API_KEY",
     semantic_chunk_seconds=600,
     semantic_max_segments_per_chunk=120,
     synthesis_provider="openai-compatible",
     synthesis_model=None,
     synthesis_base_url=None,
-    synthesis_api_key_env="OPENAI_API_KEY",
+    synthesis_api_key_env="API_KEY",
     synthesis_max_prompt_chars=24000,
     external_data_provider="fixture",
     external_fixture_path=DEFAULT_EXTERNAL_MARKET_DATA_FIXTURE_PATH,
@@ -213,7 +213,7 @@ run_corpus_semantic_remediation(
     provider="openai-compatible",
     model=None,
     base_url=None,
-    api_key_env="OPENAI_API_KEY",
+    api_key_env="API_KEY",
     chunk_seconds=600,
     max_segments_per_chunk=120,
     progress_callback=None,
@@ -231,7 +231,7 @@ run_corpus_episode_completion_workflow(
     semantic_provider="openai-compatible",
     semantic_model=None,
     semantic_base_url=None,
-    semantic_api_key_env="OPENAI_API_KEY",
+    semantic_api_key_env="API_KEY",
     semantic_chunk_seconds=600,
     semantic_max_segments_per_chunk=120,
     progress_callback=None,
@@ -541,8 +541,12 @@ LLM-facing CLIs load `.env` by default. Use `--env-file path\to\.env` for a
 different file or `--no-env-file` to disable it. A variable already set in the
 shell session wins over `.env`. `MODEL` and `BASE_URL` are the current names;
 the older `OPENAI_MODEL` and `OPENAI_BASE_URL` are still read as a fallback.
-CLI metadata reports which environment variable names were loaded and never
-shows secret values. `extractive` mode needs no API key.
+The API key is read from `API_KEY` by default, in every LLM-facing API, MCP
+tool and CLI; there is no fallback to `OPENAI_API_KEY`. To keep a key in another
+variable, pass its name: `api_key_env="OPENAI_API_KEY"` (or
+`semantic_api_key_env` / `synthesis_api_key_env`), `--api-key-env OPENAI_API_KEY`,
+or a profile's `api_key_env`. CLI metadata reports which environment variable
+names were loaded and never shows secret values. `extractive` mode needs no API key.
 
 Provider profiles live in `config/llm_profiles.yaml` and store only provider,
 model, base URL, and the name of the API key environment variable, never a key

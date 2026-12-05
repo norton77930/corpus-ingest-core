@@ -90,7 +90,7 @@ def test_direct_openai_compatible_provider_construction_is_rejected(monkeypatch)
 
     # Env would be sufficient for a successful build if the token gate were
     # missing — prove the refusal is about construction path, not config.
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     with pytest.raises(LLMProviderConfigError, match="create_provider"):
@@ -101,7 +101,7 @@ def test_direct_construction_rejects_forged_factory_token(monkeypatch):
     from corpus_ingest_core.errors import LLMProviderConfigError
     from corpus_ingest_core.llm_provider import OpenAICompatibleProvider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     with pytest.raises(LLMProviderConfigError, match="create_provider"):
@@ -111,7 +111,7 @@ def test_direct_construction_rejects_forged_factory_token(monkeypatch):
 def test_create_provider_with_exact_ack_still_builds_provider(monkeypatch):
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     provider = create_provider(

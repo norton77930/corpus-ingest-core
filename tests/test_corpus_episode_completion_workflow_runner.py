@@ -325,7 +325,7 @@ def test_completion_workflow_public_signature_and_exports():
     assert signature.parameters["semantic_provider"].default == "openai-compatible"
     assert signature.parameters["semantic_model"].default is None
     assert signature.parameters["semantic_base_url"].default is None
-    assert signature.parameters["semantic_api_key_env"].default == "OPENAI_API_KEY"
+    assert signature.parameters["semantic_api_key_env"].default == "API_KEY"
     assert signature.parameters["semantic_chunk_seconds"].default == 600
     assert signature.parameters["semantic_max_segments_per_chunk"].default == 120
     assert signature.parameters["progress_callback"].default is None
@@ -1633,7 +1633,7 @@ def test_completion_cli_forwards_defaults_without_loading_local_env(
         "semantic_provider": "openai-compatible",
         "semantic_model": None,
         "semantic_base_url": None,
-        "semantic_api_key_env": "OPENAI_API_KEY",
+        "semantic_api_key_env": "API_KEY",
         "semantic_chunk_seconds": 600,
         "semantic_max_segments_per_chunk": 120,
         "progress_callback": None,

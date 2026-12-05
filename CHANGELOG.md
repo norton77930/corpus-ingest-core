@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- **The default API key variable is now `API_KEY` everywhere.** The semantic
+  summary, semantic remediation, episode completion, research workflow, stock
+  lens synthesis and latest verified report entry points (core API, MCP tools
+  and CLIs) used to default to `OPENAI_API_KEY`; they now default to `API_KEY`,
+  the name `.env.example`, `config/llm_profiles.yaml` and the other LLM entry
+  points already used. There is no fallback: a key set only in
+  `OPENAI_API_KEY` is no longer found unless you name it. **To keep the old
+  variable**, pass its name explicitly — `api_key_env="OPENAI_API_KEY"` (or
+  `semantic_api_key_env` / `synthesis_api_key_env`) in the API and MCP tools,
+  `--api-key-env OPENAI_API_KEY` (or `--semantic-api-key-env` /
+  `--synthesis-api-key-env`) on the CLIs, or `api_key_env: OPENAI_API_KEY` in an
+  LLM profile — or move the key to `API_KEY`. The latest verified research
+  report MCP tool and CLI take no key-name option and now read `API_KEY`
+  (the CLI's loopback `--semantic-base-url` route still uses
+  `CLI_PROXY_API_KEY`); for those two, move the key.
+
 ## [0.2.0] - 2026-08-29
 
 The release that makes this repository usable by someone who did not write it.

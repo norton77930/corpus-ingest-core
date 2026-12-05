@@ -16,6 +16,7 @@ from . import corpus_episode_completion_workflow_runner as completion_workflow_r
 from . import corpus_latest_episode_deterministic_workflow_runner as latest_deterministic_workflow_runner
 from . import latest_episode_verified_research_report_workflow_runner as verified_research_report_workflow_runner
 from . import mcp_episode_verified_research_report, storage
+from .local_env_names import DEFAULT_API_KEY_ENV
 from .mcp_runtime import SEMANTIC_API_COST_ACK, mcp, tool_error, tool_success
 
 _COMPLETION_EXECUTABLE_ACTIONS = {
@@ -50,7 +51,7 @@ def run_corpus_episode_completion_workflow(
     semantic_provider: str = "openai-compatible",
     semantic_model: str | None = None,
     semantic_base_url: str | None = None,
-    semantic_api_key_env: str = "OPENAI_API_KEY",
+    semantic_api_key_env: str = DEFAULT_API_KEY_ENV,
     semantic_chunk_seconds: int = 600,
     semantic_max_segments_per_chunk: int = 120,
 ) -> dict[str, Any]:

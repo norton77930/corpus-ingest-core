@@ -19,6 +19,7 @@ from corpus_ingest_core.local_env import (
     DEFAULT_LOCAL_ENV_PATH,
     load_local_env_unless_disabled,
 )
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
 
 
@@ -62,7 +63,7 @@ def main() -> None:
     provider = args.provider or "openai-compatible"
     model = args.model
     base_url = args.base_url
-    api_key_env = args.api_key_env or "OPENAI_API_KEY"
+    api_key_env = args.api_key_env or DEFAULT_API_KEY_ENV
     if args.confirm and action == "semantic_summary":
         try:
             _load_local_env_from_args(args)
@@ -129,7 +130,7 @@ def _resolve_llm_options(
     provider = args.provider or (profile.provider if profile else "openai-compatible")
     model = args.model or (profile.model if profile else None)
     base_url = args.base_url or (profile.base_url if profile else None)
-    api_key_env = args.api_key_env or (profile.api_key_env if profile else "OPENAI_API_KEY")
+    api_key_env = args.api_key_env or (profile.api_key_env if profile else DEFAULT_API_KEY_ENV)
     return provider, model, base_url, api_key_env
 
 

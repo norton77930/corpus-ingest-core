@@ -39,6 +39,7 @@ from .episode_claim import (
 )
 from .errors import LatestEpisodeVerifiedResearchReportWorkflowRunnerFailedError
 from .generation_proof import ChildArtifactCommit, controlled_child_commit_scope
+from .local_env_names import DEFAULT_API_KEY_ENV
 from .models import (
     CorpusLatestEpisodeDeterministicWorkflowRunFilter,
     LatestEpisodeVerifiedResearchReportWorkflowRunFilter,
@@ -209,7 +210,7 @@ def run_latest_episode_verified_research_report_workflow(
     semantic_provider: str = "openai-compatible",
     semantic_model: str | None = None,
     semantic_base_url: str | None = None,
-    semantic_api_key_env: str = "OPENAI_API_KEY",
+    semantic_api_key_env: str = DEFAULT_API_KEY_ENV,
     semantic_reasoning_effort: str | None = None,
     semantic_read_timeout_seconds: int = 120,
     semantic_chunk_seconds: int = 600,
