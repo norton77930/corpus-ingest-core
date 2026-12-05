@@ -1,0 +1,828 @@
+{
+  "markdown": "# Corpus Artifact Index - gooaye\n\n## Summary\n\n- Index mode: deterministic-corpus-artifact-index-v1\n- Source scope: local-per-episode-artifacts-only\n- Episode count: 5\n- Warning count: 5\n\n## Artifact Family Counts\n\n| Family | Available | Missing | Unreadable |\n| --- | ---: | ---: | ---: |\n| audio | 1 | 4 | 0 |\n| transcript | 2 | 1 | 2 |\n| extractive_summary | 2 | 3 | 0 |\n| semantic_summary | 1 | 4 | 0 |\n| semantic_review | 2 | 3 | 0 |\n| mentions | 2 | 2 | 1 |\n| episode_intelligence | 1 | 4 | 0 |\n| industry_mapping | 1 | 4 | 0 |\n| external_boundary | 1 | 4 | 0 |\n| study_guide | 1 | 4 | 0 |\n| workflow_derivation | 0 | 4 | 1 |\n\n## Episode Status\n\n| Episode | Title | Transcript | Semantic Summary | Semantic Review | Mentions | Report | Mapping | External | Missing Artifacts | Warnings |\n| --- | --- | --- | --- | --- | ---: | --- | --- | --- | --- | ---: |\n| EP672 | Alpha | valid | available | passed | 2 | final | final | final | none | 0 |\n| EP673 | Beta | valid | missing | needs_review | 2 | missing | missing | missing | audio, extractive_summary, semantic_summary, episode_intelligence, industry_mapping, external_boundary, study_guide, workflow_derivation | 3 |\n| EP674 | EP674 Gamma | missing | missing | missing | 0 | missing | missing | missing | audio, transcript, extractive_summary, semantic_summary, semantic_review, mentions, episode_intelligence, industry_mapping, external_boundary, study_guide, workflow_derivation | 0 |\n| EP675 | EP675 | unreadable | missing | missing | 0 | missing | missing | missing | audio, extractive_summary, semantic_summary, semantic_review, episode_intelligence, industry_mapping, external_boundary, study_guide, workflow_derivation | 2 |\n| EP676 | Epsilon \"quoted\" 中 | partial | missing | missing | 0 | missing | missing | missing | audio, semantic_summary, semantic_review, mentions, episode_intelligence, industry_mapping, external_boundary, study_guide, workflow_derivation | 0 |\n\n## Warnings\n\n- EP673: transcript: duplicate transcript candidates found; selected <TMP>/transcripts/gooaye/EP673__Beta.json; candidate_count=2\n- EP673: semantic_summary: noncanonical semantic summary candidates ignored; transcript-title-bound summary is missing\n- EP673: semantic_review: ignored non-timestamped semantic review candidate: <TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.json\n- EP675: transcript: unreadable JSON metadata: <TMP>/transcripts/gooaye/EP675__Delta.json: object key must be a string\n- EP675: mentions: unreadable JSON metadata: <TMP>/mentions/gooaye/EP675__Delta.mentions.json: unexpected end of JSON\n\n## Boundary Notice\n\nThis artifact is local corpus status metadata only.\nIt does not call RSS, network services, SQLite cache, LLM providers, or market data APIs.\nIt is not investment advice.\n",
+  "payload": {
+    "artifact_family_counts": {
+      "audio": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "episode_intelligence": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "external_boundary": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "extractive_summary": {
+        "available": 2,
+        "missing": 3,
+        "unreadable": 0
+      },
+      "industry_mapping": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "mentions": {
+        "available": 2,
+        "missing": 2,
+        "unreadable": 1
+      },
+      "semantic_review": {
+        "available": 2,
+        "missing": 3,
+        "unreadable": 0
+      },
+      "semantic_summary": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "study_guide": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "transcript": {
+        "available": 2,
+        "missing": 1,
+        "unreadable": 2
+      },
+      "workflow_derivation": {
+        "available": 0,
+        "missing": 4,
+        "unreadable": 1
+      }
+    },
+    "episode_count": 5,
+    "episodes": [
+      {
+        "artifact_status": {
+          "audio": {
+            "candidate_count": 1,
+            "exists": true,
+            "path": "<TMP>/audio/gooaye/EP672__Alpha.mp3",
+            "paths": {
+              "audio": "<TMP>/audio/gooaye/EP672__Alpha.mp3"
+            },
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "episode_intelligence": {
+            "candidate_count": 1,
+            "paths": {
+              "json": "<TMP>/reports/gooaye/EP672__Alpha.intelligence.json",
+              "markdown": "<TMP>/reports/gooaye/EP672__Alpha.intelligence.md"
+            },
+            "report_status": "final",
+            "segment_count": 2,
+            "status": "final",
+            "transcript_status": "valid",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "external_boundary": {
+            "boundary_status": "final",
+            "candidate_count": 1,
+            "paths": {
+              "json": "<TMP>/external/gooaye/EP672__Alpha.external-boundary.json",
+              "markdown": "<TMP>/external/gooaye/EP672__Alpha.external-boundary.md"
+            },
+            "status": "final",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "extractive_summary": {
+            "candidate_count": 1,
+            "exists": true,
+            "path": "<TMP>/summaries/gooaye/EP672__Alpha.md",
+            "paths": {
+              "markdown": "<TMP>/summaries/gooaye/EP672__Alpha.md"
+            },
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "industry_mapping": {
+            "candidate_count": 1,
+            "mapping_status": "final",
+            "node_count": 1,
+            "paths": {
+              "json": "<TMP>/mappings/gooaye/EP672__Alpha.industry-map.json",
+              "markdown": "<TMP>/mappings/gooaye/EP672__Alpha.industry-map.md"
+            },
+            "status": "final",
+            "warning_count": 1,
+            "warnings": []
+          },
+          "mentions": {
+            "candidate_count": 1,
+            "mention_count": 2,
+            "paths": {
+              "json": "<TMP>/mentions/gooaye/EP672__Alpha.mentions.json",
+              "markdown": "<TMP>/mentions/gooaye/EP672__Alpha.mentions.md"
+            },
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_review": {
+            "blocked_check_count": 0,
+            "candidate_count": 1,
+            "check_count": 8,
+            "failed_check_count": 0,
+            "paths": {
+              "json": "<TMP>/evals/research-llm-smoke/reports/20260701-000000__gooaye__EP672.semantic-review.json",
+              "markdown": "<TMP>/evals/research-llm-smoke/reports/20260701-000000__gooaye__EP672.semantic-review.md"
+            },
+            "review_json_path": "<TMP>/evals/research-llm-smoke/reports/20260701-000000__gooaye__EP672.semantic-review.json",
+            "review_markdown_path": "<TMP>/evals/research-llm-smoke/reports/20260701-000000__gooaye__EP672.semantic-review.md",
+            "review_status": "passed",
+            "status": "passed",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_summary": {
+            "candidate_count": 1,
+            "exists": true,
+            "path": "<TMP>/summaries/gooaye/EP672__Alpha.semantic.md",
+            "paths": {
+              "markdown": "<TMP>/summaries/gooaye/EP672__Alpha.semantic.md"
+            },
+            "readability_status": "readable",
+            "readable": true,
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "study_guide": {
+            "candidate_count": 4,
+            "exists": true,
+            "path": "<TMP>/study-guides/gooaye/EP672__Alpha",
+            "paths": {
+              "bundle": "<TMP>/study-guides/gooaye/EP672__Alpha"
+            },
+            "readable": true,
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "transcript": {
+            "candidate_count": 1,
+            "last_segment_end_seconds": 9.0,
+            "paths": {
+              "json": "<TMP>/transcripts/gooaye/EP672__Alpha.json",
+              "srt": "<TMP>/transcripts/gooaye/EP672__Alpha.srt",
+              "text": "<TMP>/transcripts/gooaye/EP672__Alpha.txt"
+            },
+            "problem_count": 0,
+            "segment_count": 2,
+            "status": "valid",
+            "validation_status": "valid",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "workflow_derivation": {
+            "candidate_count": 1,
+            "exists": true,
+            "path": "<TMP>/study-guides/gooaye/EP672__Alpha",
+            "paths": {
+              "bundle": "<TMP>/study-guides/gooaye/EP672__Alpha"
+            },
+            "readable": true,
+            "status": "partial",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "episode_ref": "EP672",
+        "missing_artifacts": [],
+        "podcast_id": "gooaye",
+        "source_metadata": {
+          "episode_seed": {
+            "duration": "00:42:00",
+            "guid_status": "present",
+            "has_audio_url": true,
+            "path": "<TMP>/corpus/gooaye/episode-seeds/EP672.episode-seed.json",
+            "published_at": "Thu, 09 Jul 2026 00:00:00 GMT",
+            "seed_source": "rss",
+            "selector": "latest",
+            "status": "available",
+            "title": "EP672 Alpha",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "title": "Alpha",
+        "warnings": []
+      },
+      {
+        "artifact_status": {
+          "audio": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "episode_intelligence": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "external_boundary": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "extractive_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "industry_mapping": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "mentions": {
+            "candidate_count": 1,
+            "mention_count": 2,
+            "paths": {
+              "json": "<TMP>/mentions/gooaye/EP673__Beta.mentions.json",
+              "markdown": "<TMP>/mentions/gooaye/EP673__Beta.mentions.md"
+            },
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_review": {
+            "blocked_check_count": 0,
+            "candidate_count": 0,
+            "check_count": 0,
+            "failed_check_count": 0,
+            "paths": {
+              "json": "<TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.json",
+              "markdown": "<TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.md"
+            },
+            "review_json_path": "<TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.json",
+            "review_markdown_path": "<TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.md",
+            "review_status": "needs_review",
+            "status": "needs_review",
+            "warning_count": 0,
+            "warnings": [
+              "ignored non-timestamped semantic review candidate: <TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.json"
+            ]
+          },
+          "semantic_summary": {
+            "candidate_count": 1,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "readability_status": "missing",
+            "readable": false,
+            "status": "missing",
+            "warning_count": 1,
+            "warnings": [
+              "noncanonical semantic summary candidates ignored; transcript-title-bound summary is missing"
+            ]
+          },
+          "study_guide": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "transcript": {
+            "candidate_count": 2,
+            "last_segment_end_seconds": 9.0,
+            "paths": {
+              "json": "<TMP>/transcripts/gooaye/EP673__Beta.json",
+              "srt": "<TMP>/transcripts/gooaye/EP673__Beta.srt",
+              "text": "<TMP>/transcripts/gooaye/EP673__Beta.txt"
+            },
+            "problem_count": 0,
+            "segment_count": 2,
+            "status": "valid",
+            "validation_status": "valid",
+            "warning_count": 1,
+            "warnings": [
+              "duplicate transcript candidates found; selected <TMP>/transcripts/gooaye/EP673__Beta.json; candidate_count=2"
+            ]
+          },
+          "workflow_derivation": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "episode_ref": "EP673",
+        "missing_artifacts": [
+          "audio",
+          "extractive_summary",
+          "semantic_summary",
+          "episode_intelligence",
+          "industry_mapping",
+          "external_boundary",
+          "study_guide",
+          "workflow_derivation"
+        ],
+        "podcast_id": "gooaye",
+        "source_metadata": {},
+        "title": "Beta",
+        "warnings": [
+          "transcript: duplicate transcript candidates found; selected <TMP>/transcripts/gooaye/EP673__Beta.json; candidate_count=2",
+          "semantic_summary: noncanonical semantic summary candidates ignored; transcript-title-bound summary is missing",
+          "semantic_review: ignored non-timestamped semantic review candidate: <TMP>/evals/research-llm-smoke/reports/zzzz__gooaye__EP673.semantic-review.json"
+        ]
+      },
+      {
+        "artifact_status": {
+          "audio": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "episode_intelligence": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "external_boundary": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "extractive_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "industry_mapping": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "mentions": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_review": {
+            "blocked_check_count": 0,
+            "candidate_count": 0,
+            "check_count": 0,
+            "failed_check_count": 0,
+            "paths": {},
+            "review_json_path": null,
+            "review_markdown_path": null,
+            "review_status": "missing",
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "readability_status": "missing",
+            "readable": false,
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "study_guide": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "transcript": {
+            "candidate_count": 0,
+            "last_segment_end_seconds": null,
+            "paths": {},
+            "problem_count": 0,
+            "segment_count": 0,
+            "status": "missing",
+            "validation_status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "workflow_derivation": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "episode_ref": "EP674",
+        "missing_artifacts": [
+          "audio",
+          "transcript",
+          "extractive_summary",
+          "semantic_summary",
+          "semantic_review",
+          "mentions",
+          "episode_intelligence",
+          "industry_mapping",
+          "external_boundary",
+          "study_guide",
+          "workflow_derivation"
+        ],
+        "podcast_id": "gooaye",
+        "source_metadata": {
+          "episode_seed": {
+            "duration": "00:42:00",
+            "guid_status": "present",
+            "has_audio_url": true,
+            "path": "<TMP>/corpus/gooaye/episode-seeds/EP674.episode-seed.json",
+            "published_at": "Thu, 09 Jul 2026 00:00:00 GMT",
+            "seed_source": "rss",
+            "selector": "latest",
+            "status": "available",
+            "title": "EP674 Gamma",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "title": "EP674 Gamma",
+        "warnings": []
+      },
+      {
+        "artifact_status": {
+          "audio": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "episode_intelligence": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "external_boundary": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "extractive_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "industry_mapping": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "mentions": {
+            "candidate_count": 1,
+            "paths": {
+              "json": "<TMP>/mentions/gooaye/EP675__Delta.mentions.json",
+              "markdown": "<TMP>/mentions/gooaye/EP675__Delta.mentions.md"
+            },
+            "status": "unreadable",
+            "warning_count": 1,
+            "warnings": [
+              "unreadable JSON metadata: <TMP>/mentions/gooaye/EP675__Delta.mentions.json: unexpected end of JSON"
+            ]
+          },
+          "semantic_review": {
+            "blocked_check_count": 0,
+            "candidate_count": 0,
+            "check_count": 0,
+            "failed_check_count": 0,
+            "paths": {},
+            "review_json_path": null,
+            "review_markdown_path": null,
+            "review_status": "missing",
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "readability_status": "missing",
+            "readable": false,
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "study_guide": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "transcript": {
+            "candidate_count": 1,
+            "last_segment_end_seconds": null,
+            "paths": {
+              "json": "<TMP>/transcripts/gooaye/EP675__Delta.json",
+              "srt": "<TMP>/transcripts/gooaye/EP675__Delta.srt",
+              "text": "<TMP>/transcripts/gooaye/EP675__Delta.txt"
+            },
+            "problem_count": 1,
+            "segment_count": 0,
+            "status": "unreadable",
+            "validation_status": "unreadable",
+            "warning_count": 1,
+            "warnings": [
+              "unreadable JSON metadata: <TMP>/transcripts/gooaye/EP675__Delta.json: object key must be a string"
+            ]
+          },
+          "workflow_derivation": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "episode_ref": "EP675",
+        "missing_artifacts": [
+          "audio",
+          "extractive_summary",
+          "semantic_summary",
+          "semantic_review",
+          "episode_intelligence",
+          "industry_mapping",
+          "external_boundary",
+          "study_guide",
+          "workflow_derivation"
+        ],
+        "podcast_id": "gooaye",
+        "source_metadata": {},
+        "title": "EP675",
+        "warnings": [
+          "transcript: unreadable JSON metadata: <TMP>/transcripts/gooaye/EP675__Delta.json: object key must be a string",
+          "mentions: unreadable JSON metadata: <TMP>/mentions/gooaye/EP675__Delta.mentions.json: unexpected end of JSON"
+        ]
+      },
+      {
+        "artifact_status": {
+          "audio": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "episode_intelligence": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "external_boundary": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "extractive_summary": {
+            "candidate_count": 1,
+            "exists": true,
+            "path": "<TMP>/summaries/gooaye/EP676__Epsilon.md",
+            "paths": {
+              "markdown": "<TMP>/summaries/gooaye/EP676__Epsilon.md"
+            },
+            "status": "available",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "industry_mapping": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "mentions": {
+            "candidate_count": 0,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_review": {
+            "blocked_check_count": 0,
+            "candidate_count": 0,
+            "check_count": 0,
+            "failed_check_count": 0,
+            "paths": {},
+            "review_json_path": null,
+            "review_markdown_path": null,
+            "review_status": "missing",
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "semantic_summary": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "readability_status": "missing",
+            "readable": false,
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "study_guide": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "transcript": {
+            "candidate_count": 1,
+            "last_segment_end_seconds": null,
+            "paths": {
+              "json": "<TMP>/transcripts/gooaye/EP676__Epsilon.json",
+              "srt": "<TMP>/transcripts/gooaye/EP676__Epsilon.srt",
+              "text": "<TMP>/transcripts/gooaye/EP676__Epsilon.txt"
+            },
+            "problem_count": 2,
+            "segment_count": 3,
+            "status": "partial",
+            "validation_status": "partial",
+            "warning_count": 0,
+            "warnings": []
+          },
+          "workflow_derivation": {
+            "candidate_count": 0,
+            "exists": false,
+            "path": null,
+            "paths": {},
+            "status": "missing",
+            "warning_count": 0,
+            "warnings": []
+          }
+        },
+        "episode_ref": "EP676",
+        "missing_artifacts": [
+          "audio",
+          "semantic_summary",
+          "semantic_review",
+          "mentions",
+          "episode_intelligence",
+          "industry_mapping",
+          "external_boundary",
+          "study_guide",
+          "workflow_derivation"
+        ],
+        "podcast_id": "gooaye",
+        "source_metadata": {
+          "episode_seed": {
+            "path": "<TMP>/corpus/gooaye/episode-seeds/EP676.episode-seed.json",
+            "status": "unreadable",
+            "warning_count": 1,
+            "warnings": [
+              "unreadable JSON metadata: <TMP>/corpus/gooaye/episode-seeds/EP676.episode-seed.json: Expecting value: line 1 column 1 (char 0)"
+            ]
+          }
+        },
+        "title": "Epsilon \"quoted\" 中",
+        "warnings": []
+      }
+    ],
+    "index_mode": "deterministic-corpus-artifact-index-v1",
+    "not_investment_advice": true,
+    "podcast_id": "gooaye",
+    "source_scope": "local-per-episode-artifacts-only",
+    "warning_count": 5
+  },
+  "result": {
+    "artifact_family_counts": {
+      "audio": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "episode_intelligence": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "external_boundary": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "extractive_summary": {
+        "available": 2,
+        "missing": 3,
+        "unreadable": 0
+      },
+      "industry_mapping": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "mentions": {
+        "available": 2,
+        "missing": 2,
+        "unreadable": 1
+      },
+      "semantic_review": {
+        "available": 2,
+        "missing": 3,
+        "unreadable": 0
+      },
+      "semantic_summary": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "study_guide": {
+        "available": 1,
+        "missing": 4,
+        "unreadable": 0
+      },
+      "transcript": {
+        "available": 2,
+        "missing": 1,
+        "unreadable": 2
+      },
+      "workflow_derivation": {
+        "available": 0,
+        "missing": 4,
+        "unreadable": 1
+      }
+    },
+    "episode_count": 5,
+    "index_json_path": "<TMP>/corpus/gooaye/corpus-index.json",
+    "index_markdown_path": "<TMP>/corpus/gooaye/corpus-index.md",
+    "podcast_id": "gooaye",
+    "warning_count": 5
+  }
+}

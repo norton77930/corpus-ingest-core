@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from collections.abc import Collection
@@ -132,6 +133,17 @@ def index_episode(
 ) -> EpisodeIndexResult:
     """將單一 episode 的既有 artifacts 寫入 SQLite cache。"""
 
+    return _index_episode(podcast_id, episode_ref, force=force, db_path=db_path, fts_rows=None)
+
+
+def _index_episode(
+    podcast_id: str,
+    episode_ref: str,
+    *,
+    force: bool,
+    db_path: str | Path | None,
+    fts_rows: _FtsRowLocator | None,
+) -> EpisodeIndexResult:
     resolved_path = initialize_cache(db_path)
     try:
         validation = validate_transcript(podcast_id, episode_ref)
@@ -185,8 +197,9 @@ def index_episode(
 
     try:
         with sqlite3.connect(resolved_path) as connection:
-            if force:
-                _delete_episode_index(connection, podcast_id, episode_ref)
+            fts_cleared, removed_segment_rows = (
+                _delete_episode_index(connection, podcast_id, episode_ref, fts_rows) if force else (False, 0)
+            )
             _upsert_episode(
                 connection=connection,
                 podcast_id=podcast_id,
@@ -205,6 +218,9 @@ def index_episode(
                 episode_ref,
                 segments,
                 fts_available=fts_available,
+                fts_cleared=fts_cleared,
+                removed_segment_rows=removed_segment_rows,
+                fts_rows=fts_rows,
             )
             _replace_mentions(connection, podcast_id, episode_ref, mentions, mention_evidence)
     except sqlite3.Error as exc:
@@ -238,14 +254,16 @@ def rebuild_cache(
         f"ignored artifact with an unsafe episode ref: {ignored_podcast_id}/{file_name}"
         for ignored_podcast_id, file_name in sorted(ignored_artifacts)
     ]
+    fts_rows = _FtsRowLocator(episode_keys)
 
     for discovered_podcast_id, episode_ref in sorted(episode_keys):
         try:
-            result = index_episode(
+            result = _index_episode(
                 discovered_podcast_id,
                 episode_ref,
                 force=force,
                 db_path=resolved_path,
+                fts_rows=fts_rows,
             )
         except EpisodeIndexError as exc:
             skipped_episode_count += 1
@@ -406,13 +424,30 @@ def _normalize_mentions(
     return mentions, evidence_rows
 
 
-def _delete_episode_index(connection: sqlite3.Connection, podcast_id: str, episode_ref: str) -> None:
-    for table_name in ("transcript_segments", "mentions", "mention_evidence", "episodes"):
+def _delete_episode_index(
+    connection: sqlite3.Connection,
+    podcast_id: str,
+    episode_ref: str,
+    fts_rows: _FtsRowLocator | None,
+) -> tuple[bool, int]:
+    """Delete every row of the episode.
+
+    Returns whether its FTS rows are gone too, and how many segment rows went.
+    """
+
+    removed_segment_rows = connection.execute(
+        "delete from transcript_segments where podcast_id = ? and episode_ref = ?",
+        (podcast_id, episode_ref),
+    ).rowcount
+    for table_name in ("mentions", "mention_evidence", "episodes"):
         connection.execute(
             f"delete from {table_name} where podcast_id = ? and episode_ref = ?",
             (podcast_id, episode_ref),
         )
-    _delete_fts_segments(connection, podcast_id, episode_ref)
+    fts_cleared = _delete_fts_segments(
+        connection, podcast_id, episode_ref, fts_rows, expected_rows=removed_segment_rows
+    )
+    return fts_cleared, removed_segment_rows
 
 
 def _upsert_episode(
@@ -469,11 +504,16 @@ def _replace_segments(
     segments: list[dict[str, Any]],
     *,
     fts_available: bool,
+    fts_cleared: bool,
+    removed_segment_rows: int,
+    fts_rows: _FtsRowLocator | None,
 ) -> None:
-    connection.execute(
+    # Under force the rows went earlier in this transaction and this finds none:
+    # the two deletes together removed every segment row the episode had.
+    removed_segment_rows += connection.execute(
         "delete from transcript_segments where podcast_id = ? and episode_ref = ?",
         (podcast_id, episode_ref),
-    )
+    ).rowcount
     connection.executemany(
         """
         insert into transcript_segments (podcast_id, episode_ref, segment_id, start, end, timestamp, text)
@@ -492,7 +532,16 @@ def _replace_segments(
             for segment in segments
         ],
     )
-    _replace_fts_segments(connection, podcast_id, episode_ref, segments, fts_available=fts_available)
+    _replace_fts_segments(
+        connection,
+        podcast_id,
+        episode_ref,
+        segments,
+        fts_available=fts_available,
+        fts_cleared=fts_cleared,
+        removed_segment_rows=removed_segment_rows,
+        fts_rows=fts_rows,
+    )
 
 
 def _replace_fts_segments(
@@ -502,10 +551,16 @@ def _replace_fts_segments(
     segments: list[dict[str, Any]],
     *,
     fts_available: bool,
+    fts_cleared: bool,
+    removed_segment_rows: int,
+    fts_rows: _FtsRowLocator | None,
 ) -> None:
     if not fts_available:
         return
-    _delete_fts_segments(connection, podcast_id, episode_ref)
+    # Cleared earlier in this same write transaction, with no FTS insert since:
+    # a second delete could not find a row.
+    if not fts_cleared:
+        _delete_fts_segments(connection, podcast_id, episode_ref, fts_rows, expected_rows=removed_segment_rows)
     connection.executemany(
         """
         insert into transcript_segments_fts (podcast_id, episode_ref, segment_id, text)
@@ -523,14 +578,125 @@ def _replace_fts_segments(
     )
 
 
-def _delete_fts_segments(connection: sqlite3.Connection, podcast_id: str, episode_ref: str) -> None:
+def _delete_fts_segments(
+    connection: sqlite3.Connection,
+    podcast_id: str,
+    episode_ref: str,
+    fts_rows: _FtsRowLocator | None,
+    *,
+    expected_rows: int,
+) -> bool:
+    """Delete the episode's FTS rows; False when the FTS table could not be used.
+
+    ``expected_rows`` is how many of the episode's segment rows this write
+    transaction removed: every writer here keeps one FTS row per segment row.
+    """
+
+    if fts_rows is not None:
+        # A located delete that fails leaves the full delete to finish the job.
+        with contextlib.suppress(sqlite3.Error):
+            if fts_rows.delete_episode(connection, podcast_id, episode_ref, expected_rows):
+                return True
     try:
+        # podcast_id and episode_ref are unindexed FTS columns: this reads every row.
         connection.execute(
             "delete from transcript_segments_fts where podcast_id = ? and episode_ref = ?",
             (podcast_id, episode_ref),
         )
     except sqlite3.Error:
-        return
+        return False
+    return True
+
+
+_EpisodeKey = tuple[str, str]
+
+
+class _FtsRowLocator:
+    """Where each episode's FTS rows are, for the length of one rebuild.
+
+    Deleting by the unindexed ``podcast_id``/``episode_ref`` columns reads the
+    whole FTS table, so doing it once per episode makes a rebuild quadratic.
+    The locator reads ``rowid, podcast_id, episode_ref`` once, keeps each
+    wanted episode's rowids as runs of rows adjacent in rowid order, and before
+    every later delete reads only the rows above the highest rowid it has seen.
+
+    It runs inside the episode's write transaction, after that transaction's
+    first write, so what it reads is what the delete changes. Every delete
+    still names the episode, so a stale rowid never removes another episode's
+    row.
+
+    It does not see a row written after a read at or below the highest rowid
+    seen. FTS5 gives a new row the highest rowid in the table plus one, so that
+    happens whenever the top rows were deleted (this rebuild shrinking an
+    episode does it) and another writer - another rebuild, ``index_episode`` -
+    then indexes an episode this rebuild has not reached. So the located delete
+    only counts as complete when it removed every row it located and exactly as
+    many as the segment rows this transaction removed for the episode: every
+    writer here writes one FTS row per segment row in one transaction, so the
+    counts agree only when no row was missed. Otherwise, or when the episode
+    comes up a second time, the caller runs the full delete.
+
+    That check relies on the one-FTS-row-per-segment-row rule. It can still
+    leave rows behind when an episode broke the rule (rows written by hand or
+    by another tool, or a writer whose SQLite lacks FTS5 replacing the segment
+    rows) after another writer put some of its FTS rows where the locator does
+    not look, and the counts happen to agree.
+    """
+
+    def __init__(self, episode_keys: Collection[_EpisodeKey]) -> None:
+        self._wanted = frozenset(episode_keys)
+        self._runs: dict[_EpisodeKey, list[list[int]]] = {}
+        self._row_counts: dict[_EpisodeKey, int] = {}
+        self._highest_rowid: int | None = None
+        self._handled: set[_EpisodeKey] = set()
+
+    def delete_episode(
+        self, connection: sqlite3.Connection, podcast_id: str, episode_ref: str, expected_rows: int
+    ) -> bool:
+        """Delete the located rows; False when the caller must run the full delete."""
+
+        key = (podcast_id, episode_ref)
+        if key in self._handled:
+            return False
+        # Marked first: after a failed read or delete, the full delete runs every time.
+        self._handled.add(key)
+        self._read_new_rows(connection)
+        located = self._row_counts.pop(key, 0)
+        runs = self._runs.pop(key, [])
+        if located != expected_rows:
+            return False
+        deleted = 0
+        for first_rowid, last_rowid in runs:
+            deleted += connection.execute(
+                """
+                delete from transcript_segments_fts
+                where rowid between ? and ? and podcast_id = ? and episode_ref = ?
+                """,
+                (first_rowid, last_rowid, podcast_id, episode_ref),
+            ).rowcount
+        return deleted == located
+
+    def _read_new_rows(self, connection: sqlite3.Connection) -> None:
+        if self._highest_rowid is None:
+            rows = connection.execute(
+                "select rowid, podcast_id, episode_ref from transcript_segments_fts order by rowid"
+            )
+        else:
+            rows = connection.execute(
+                "select rowid, podcast_id, episode_ref from transcript_segments_fts where rowid > ? order by rowid",
+                (self._highest_rowid,),
+            )
+        previous_key: tuple[Any, Any] | None = None
+        for rowid, podcast_id, episode_ref in rows:
+            self._highest_rowid = rowid
+            key = (podcast_id, episode_ref)
+            if key in self._wanted:
+                if key == previous_key:
+                    self._runs[key][-1][1] = rowid
+                else:
+                    self._runs.setdefault(key, []).append([rowid, rowid])
+                self._row_counts[key] = self._row_counts.get(key, 0) + 1
+            previous_key = key
 
 
 def _replace_mentions(
