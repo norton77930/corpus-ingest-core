@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .local_env_names import DATA_DIR_ENV, read_env
+from .path_safety import SAFE_SLUG_PATTERN
 
 DATA_DIR = Path(read_env(DATA_DIR_ENV) or "data")
 AUDIO_DIR = DATA_DIR / "audio"
@@ -25,7 +26,6 @@ STUDY_GUIDES_DIR = DATA_DIR / "study-guides"
 # Repo-root-relative evals path (independent of DATA_DIR); the single defining
 # site — smoke-review and index modules re-export it under their local names.
 EVALS_RESEARCH_SMOKE_REPORTS_DIR = Path("evals") / "research-llm-smoke" / "reports"
-_SAFE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _SAFE_EPISODE_REF_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 _WINDOWS_ILLEGAL_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*]')
 _WHITESPACE_PATTERN = re.compile(r"\s+")
@@ -493,7 +493,7 @@ def seeded_episode_refs(podcast_id: str) -> frozenset[str]:
     on ``__``, so they are the authority for refs that contain underscores.
     """
 
-    if not isinstance(podcast_id, str) or not _SAFE_SLUG_PATTERN.fullmatch(podcast_id):
+    if not isinstance(podcast_id, str) or not SAFE_SLUG_PATTERN.fullmatch(podcast_id):
         return frozenset()
     seed_dir = CORPUS_DIR / podcast_id / "episode-seeds"
     if not seed_dir.is_dir():
@@ -695,7 +695,7 @@ def ensure_data_directories() -> None:
 
 
 def _safe_slug(value: str, field_name: str) -> str:
-    if not isinstance(value, str) or not _SAFE_SLUG_PATTERN.fullmatch(value):
+    if not isinstance(value, str) or not SAFE_SLUG_PATTERN.fullmatch(value):
         raise ValueError(f"{field_name} must be a lowercase slug using only a-z, 0-9, and -.")
     return value
 

@@ -15,6 +15,7 @@ from .models import (
     VerifiedResearchReportCatalogItem,
     VerifiedResearchReportSourceRevalidation,
 )
+from .path_safety import SAFE_SLUG_PATTERN
 from .verified_research_report import (
     REPORT_SCHEMA_VERSION,
     _canonical_source_path,
@@ -336,7 +337,7 @@ def _validate_locator(podcast_id: str, episode_ref: str, source_digest: str) -> 
     if (
         not isinstance(podcast_id, str)
         or not 1 <= len(podcast_id) <= 128
-        or storage._SAFE_SLUG_PATTERN.fullmatch(podcast_id) is None
+        or SAFE_SLUG_PATTERN.fullmatch(podcast_id) is None
         or not isinstance(episode_ref, str)
         or not 1 <= len(episode_ref) <= 128
         or not storage.is_safe_episode_ref(episode_ref, max_length=128)

@@ -4,7 +4,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .canonical_transcript import resolve_canonical_transcript_asset_paths
 from .entity_extractor import extract_mentions
 from .episode_claim import episode_writer_claimed
 from .episode_intelligence import generate_episode_intelligence_report
@@ -31,7 +30,7 @@ from .stock_lens_synthesis import (
     generate_stock_lens_synthesis_report,
     require_finance_summary_profile,
 )
-from .validator import validate_transcript
+from .validator import validate_transcript, validated_transcript_paths
 
 CACHE_STALE_WARNING = "Cache may be stale. Run rebuild_cache manually after workflow completion."
 SEMANTIC_STEP_WARNING = (
@@ -106,7 +105,7 @@ def run_research_workflow(
     if external_data_provider != SUPPORTED_EXTERNAL_DATA_PROVIDER:
         raise ResearchWorkflowInputError(f"unsupported external data provider: {external_data_provider}")
     validation = validate_transcript(podcast_id, episode_ref)
-    transcript_paths = resolve_canonical_transcript_asset_paths(podcast_id, episode_ref)
+    transcript_paths = validated_transcript_paths(validation)
     planned_reads = [str(transcript_paths.json_path)] if transcript_paths else []
     step_specs = _step_specs(
         podcast_id=podcast_id,

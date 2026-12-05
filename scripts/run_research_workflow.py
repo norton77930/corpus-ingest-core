@@ -11,8 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from corpus_ingest_core import PodcastIngestCoreError, run_research_workflow
 from corpus_ingest_core.local_env import (
     DEFAULT_LOCAL_ENV_PATH,
-    empty_local_env_result,
-    load_local_env,
+    load_local_env_unless_disabled,
     local_env_metadata,
 )
 
@@ -66,7 +65,7 @@ def main() -> None:
         parser.error("Provide --podcast and --episode, or positional podcast_id episode_ref.")
 
     try:
-        local_env_result = _load_local_env_from_args(args)
+        local_env_result = load_local_env_unless_disabled(args.env_file, disabled=args.no_env_file)
         result = run_research_workflow(
             podcast_id,
             episode_ref,
@@ -107,12 +106,6 @@ def main() -> None:
     payload = asdict(result)
     payload["local_env"] = local_env_metadata(local_env_result)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
-
-
-def _load_local_env_from_args(args: argparse.Namespace):
-    if args.no_env_file:
-        return empty_local_env_result(args.env_file)
-    return load_local_env(args.env_file)
 
 
 if __name__ == "__main__":

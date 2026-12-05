@@ -124,3 +124,36 @@ def test_local_env_result_metadata_does_not_include_secret_values(monkeypatch, t
         "skipped_env_var_names": [],
     }
     assert "secret-value" not in str(metadata)
+
+
+def test_load_local_env_unless_disabled_loads_the_file_by_default(monkeypatch, tmp_path):
+    from corpus_ingest_core.local_env import load_local_env_unless_disabled
+
+    env_path = tmp_path / "dummy.env"
+    env_path.write_text("DUMMY_ONE=dummy-value\n", encoding="utf-8")
+    # setenv-then-delenv makes monkeypatch remove the variable again at teardown.
+    monkeypatch.setenv("DUMMY_ONE", "placeholder")
+    monkeypatch.delenv("DUMMY_ONE")
+
+    result = load_local_env_unless_disabled(env_path, disabled=False)
+
+    assert result.loaded is True
+    assert result.path == env_path
+    assert result.loaded_env_var_names == ["DUMMY_ONE"]
+    assert os.environ["DUMMY_ONE"] == "dummy-value"
+
+
+def test_load_local_env_unless_disabled_returns_empty_result_without_reading(monkeypatch, tmp_path):
+    from corpus_ingest_core.local_env import load_local_env_unless_disabled
+
+    env_path = tmp_path / "dummy.env"
+    env_path.write_text("DUMMY_TWO=dummy-value\n", encoding="utf-8")
+    monkeypatch.delenv("DUMMY_TWO", raising=False)
+
+    result = load_local_env_unless_disabled(str(env_path), disabled=True)
+
+    assert result.loaded is False
+    assert result.path == env_path
+    assert result.loaded_env_var_names == []
+    assert result.skipped_env_var_names == []
+    assert "DUMMY_TWO" not in os.environ

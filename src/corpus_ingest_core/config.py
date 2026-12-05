@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +8,7 @@ import yaml
 from .errors import UnsupportedSourceTypeError
 from .local_env_names import CONFIG_ENV, read_env
 from .models import PodcastProfile
+from .path_safety import SAFE_SLUG_PATTERN
 from .preparation_transcription import parse as parse_preparation_transcription
 from .summary_profiles import UNSET as _SUMMARY_PROFILE_UNSET
 from .summary_profiles import resolve_summary_profile
@@ -24,7 +24,6 @@ from .summary_profiles import resolve_summary_profile
 # tests/test_data_dir_fixture_contract.py.
 DEFAULT_CONFIG_PATH = Path(read_env(CONFIG_ENV) or "config/podcasts.yaml")
 RSS_SOURCE_TYPE = "rss"
-_SAFE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 def load_podcast_profiles(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, PodcastProfile]:
@@ -93,7 +92,7 @@ def _parse_profile(item: Any) -> PodcastProfile:
         raise ValueError("Every entry under podcasts must be a mapping.")
 
     podcast_id = _required_text(item, "podcast_id")
-    if not _SAFE_SLUG_PATTERN.fullmatch(podcast_id):
+    if not SAFE_SLUG_PATTERN.fullmatch(podcast_id):
         raise ValueError("podcast_id must be a lowercase slug using only a-z, 0-9, and -.")
 
     source_type = _optional_text(item, "source_type") or RSS_SOURCE_TYPE

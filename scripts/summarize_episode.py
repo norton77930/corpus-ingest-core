@@ -14,8 +14,7 @@ from corpus_ingest_core import (
 )
 from corpus_ingest_core.local_env import (
     DEFAULT_LOCAL_ENV_PATH,
-    empty_local_env_result,
-    load_local_env,
+    load_local_env_unless_disabled,
     local_env_metadata,
 )
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
@@ -51,7 +50,7 @@ def main() -> None:
         parser.error("Provide --podcast and --episode, or positional podcast_id episode_ref.")
 
     try:
-        local_env_result = _load_local_env_from_args(args)
+        local_env_result = load_local_env_unless_disabled(args.env_file, disabled=args.no_env_file)
         if args.mode == "semantic":
             if args.api_cost_ack != SEMANTIC_API_COST_ACK:
                 print(
@@ -109,12 +108,6 @@ def _asset_to_dict(asset):
         "chunk_count": asset.chunk_count,
         "evidence_count": asset.evidence_count,
     }
-
-
-def _load_local_env_from_args(args: argparse.Namespace):
-    if args.no_env_file:
-        return empty_local_env_result(args.env_file)
-    return load_local_env(args.env_file)
 
 
 if __name__ == "__main__":

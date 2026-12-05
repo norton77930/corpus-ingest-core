@@ -184,6 +184,22 @@ def validate_transcript(podcast_id: str, episode_ref: str) -> TranscriptValidati
     )
 
 
+def validated_transcript_paths(validation: TranscriptValidationResult) -> storage.TranscriptAssetPaths | None:
+    """Return the transcript ``validate_transcript`` selected, or None when it found none.
+
+    Callers read these paths instead of resolving the canonical transcript again,
+    so the files they read are the files that were validated.
+    """
+
+    if "json" not in validation.paths:
+        return None
+    return storage.TranscriptAssetPaths(
+        text_path=Path(validation.paths["text"]),
+        srt_path=Path(validation.paths["srt"]),
+        json_path=Path(validation.paths["json"]),
+    )
+
+
 def _candidate_part_paths(podcast_id: str, episode_ref: str) -> list[Path]:
     transcript_dir = storage.TRANSCRIPTS_DIR / podcast_id
     return sorted(transcript_dir.glob(f"{episode_ref}__*.part"))

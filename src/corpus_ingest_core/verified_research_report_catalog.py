@@ -19,6 +19,7 @@ from .models import (
     VerifiedResearchReportCatalogItem,
     VerifiedResearchReportCatalogPage,
 )
+from .path_safety import SAFE_SLUG_PATTERN
 from .secure_local_snapshot import secure_directory_names
 from .verified_research_report import REPORT_SCHEMA_VERSION
 
@@ -830,7 +831,7 @@ def _normalize_query(query: str) -> str:
 
 
 def _is_safe_podcast_id(value: str) -> bool:
-    return storage._SAFE_SLUG_PATTERN.fullmatch(value) is not None
+    return SAFE_SLUG_PATTERN.fullmatch(value) is not None
 
 
 def _is_safe_episode_ref(value: str) -> bool:
