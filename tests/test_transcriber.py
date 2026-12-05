@@ -387,6 +387,176 @@ def test_transcribe_episode_removes_part_files_and_preserves_no_half_outputs(mon
     assert not list(paths.text_path.parent.glob("*.part"))
 
 
+_PREVIOUS_TRANSCRIPT_BYTES = {
+    ".txt": "舊的一段\r\n".encode(),
+    ".srt": "1\r\n00:00:00,000 --> 00:00:02,000\r\n舊的一段\r\n".encode(),
+    ".json": b'{"segment_count": 1, "segments": [{"start": 0.0, "end": 2.0, "text": "old"}]}',
+}
+
+
+def _write_previous_transcript_set(paths) -> dict:
+    paths.text_path.parent.mkdir(parents=True, exist_ok=True)
+    for target in (paths.text_path, paths.srt_path, paths.json_path):
+        target.write_bytes(_PREVIOUS_TRANSCRIPT_BYTES[target.suffix])
+    return {target: target.read_bytes() for target in (paths.text_path, paths.srt_path, paths.json_path)}
+
+
+def _fail_replace_when(monkeypatch, should_fail, error_factory=lambda: PermissionError("held open by another program")):
+    """Make ``replace_with_retry`` as transcriber sees it raise on the calls ``should_fail`` selects."""
+
+    import corpus_ingest_core.transcriber as transcriber
+
+    real_replace = transcriber.replace_with_retry
+    calls: list[Path] = []
+
+    def fake_replace(source, target, **kwargs):
+        calls.append(Path(target))
+        if should_fail(len(calls)):
+            raise error_factory()
+        return real_replace(source, target, **kwargs)
+
+    monkeypatch.setattr(transcriber, "replace_with_retry", fake_replace)
+    return calls
+
+
+def _write_new_transcript_outputs(audio_asset, paths) -> None:
+    import corpus_ingest_core.transcriber as transcriber
+
+    transcriber._write_transcript_outputs(
+        paths=paths,
+        audio_asset=audio_asset,
+        model_name="tiny",
+        language="zh",
+        device="cpu",
+        compute_type="int8",
+        vad_filter=False,
+        segments=[{"id": 1, "start": 0.0, "end": 1.25, "text": "新的一段"}],
+        completed=True,
+    )
+
+
+@pytest.mark.parametrize("failing_call", [2, 3])
+def test_failed_replace_restores_previous_transcript_set(monkeypatch, tmp_path, failing_call):
+    from corpus_ingest_core.errors import TranscriptionFailedError
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    previous = _write_previous_transcript_set(paths)
+    _fail_replace_when(monkeypatch, lambda call: call == failing_call)
+
+    with pytest.raises(TranscriptionFailedError, match="held open by another program"):
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    assert {target: target.read_bytes() for target in previous} == previous
+    assert not list(paths.text_path.parent.glob("*.part"))
+    assert sorted(path.name for path in paths.text_path.parent.iterdir()) == sorted(target.name for target in previous)
+
+
+def test_failed_replace_without_previous_transcript_leaves_no_target(monkeypatch, tmp_path):
+    from corpus_ingest_core.errors import TranscriptionFailedError
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    _fail_replace_when(monkeypatch, lambda call: call == 2)
+
+    with pytest.raises(TranscriptionFailedError, match="held open by another program"):
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    assert not paths.text_path.exists()
+    assert not paths.srt_path.exists()
+    assert not paths.json_path.exists()
+    assert list(paths.text_path.parent.iterdir()) == []
+
+
+def test_failed_restore_reports_a_possibly_inconsistent_transcript_set(monkeypatch, tmp_path):
+    from corpus_ingest_core.errors import TranscriptionFailedError
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    _write_previous_transcript_set(paths)
+    _fail_replace_when(monkeypatch, lambda call: call >= 2)
+
+    with pytest.raises(TranscriptionFailedError, match="may be inconsistent") as raised:
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    message = str(raised.value)
+    assert "held open by another program" in message
+    for target in (paths.text_path, paths.srt_path, paths.json_path):
+        assert str(target) in message
+    assert isinstance(raised.value.__cause__, PermissionError)
+    leftover_stages = [
+        path.name
+        for path in paths.text_path.parent.iterdir()
+        if path.name.startswith((".restore-", ".transcript-restore-"))
+    ]
+    assert leftover_stages == []
+
+
+def test_replace_that_succeeds_and_then_raises_still_restores_the_previous_set(monkeypatch, tmp_path):
+    import corpus_ingest_core.transcriber as transcriber
+    from corpus_ingest_core.errors import TranscriptionFailedError
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    previous = _write_previous_transcript_set(paths)
+    real_replace = transcriber.replace_with_retry
+    calls: list[Path] = []
+
+    def replace_then_raise_on_the_second_call(source, target, **kwargs):
+        calls.append(Path(target))
+        real_replace(source, target, **kwargs)
+        if len(calls) == 2:
+            raise OSError("reported failure after the replace happened")
+
+    monkeypatch.setattr(transcriber, "replace_with_retry", replace_then_raise_on_the_second_call)
+
+    with pytest.raises(TranscriptionFailedError, match="reported failure after the replace happened"):
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    assert {target: target.read_bytes() for target in previous} == previous
+    assert sorted(path.name for path in paths.text_path.parent.iterdir()) == sorted(target.name for target in previous)
+
+
+def test_keyboard_interrupt_during_replace_restores_targets_and_propagates(monkeypatch, tmp_path):
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    previous = _write_previous_transcript_set(paths)
+    _fail_replace_when(monkeypatch, lambda call: call == 3, error_factory=KeyboardInterrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    assert {target: target.read_bytes() for target in previous} == previous
+    assert sorted(path.name for path in paths.text_path.parent.iterdir()) == sorted(target.name for target in previous)
+
+
+def test_non_os_error_during_replace_restores_targets_and_propagates(monkeypatch, tmp_path):
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_asset = _audio_asset(tmp_path)
+    paths = transcript_asset_paths("gooaye", "EP672", audio_asset.title)
+    previous = _write_previous_transcript_set(paths)
+    _fail_replace_when(monkeypatch, lambda call: call == 3, error_factory=lambda: RuntimeError("unexpected"))
+
+    with pytest.raises(RuntimeError, match="unexpected"):
+        _write_new_transcript_outputs(audio_asset, paths)
+
+    assert {target: target.read_bytes() for target in previous} == previous
+    assert not list(paths.text_path.parent.glob("*.part"))
+
+
 def test_transcript_paths_remove_illegal_characters_and_emoji():
     from corpus_ingest_core.storage import transcript_asset_paths
 

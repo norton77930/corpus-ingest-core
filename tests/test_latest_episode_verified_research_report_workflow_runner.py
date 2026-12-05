@@ -1308,7 +1308,7 @@ def test_existing_bundle_rejects_coordinated_report_manifest_tampering_and_extra
 
 def test_adoption_requires_valid_transcript_complete_output_contract(monkeypatch, tmp_path):
     import corpus_ingest_core.latest_episode_verified_research_report_workflow_runner as runner
-    from corpus_ingest_core import storage
+    from corpus_ingest_core.canonical_transcript import resolve_canonical_transcript_asset_paths
     from corpus_ingest_core.verified_research_report import (
         assemble_verified_research_report,
         publish_verified_research_report_bundle,
@@ -1316,7 +1316,7 @@ def test_adoption_requires_valid_transcript_complete_output_contract(monkeypatch
 
     _write_completed_artifacts(monkeypatch, tmp_path)
     publish_verified_research_report_bundle(assemble_verified_research_report("gooaye", "EP700", stock_query=None))
-    storage.find_transcript_asset_paths("gooaye", "EP700").text_path.unlink()
+    resolve_canonical_transcript_asset_paths("gooaye", "EP700").text_path.unlink()
 
     assert runner._adopt_complete_bundle("gooaye", "EP700", None) is None
 

@@ -357,3 +357,165 @@ def test_stock_lens_report_cli_parses_options_and_outputs_json(monkeypatch, caps
         "allow_partial": True,
         "max_evidence_items": 5,
     }
+
+
+def _use_tmp_transcript_dirs(monkeypatch, tmp_path):
+    from corpus_ingest_core import storage
+
+    monkeypatch.setattr(storage, "TRANSCRIPTS_DIR", tmp_path / "transcripts")
+    monkeypatch.setattr(storage, "CORPUS_DIR", tmp_path / "corpus")
+
+
+def _write_transcript(monkeypatch, tmp_path, *, podcast_id="gooaye", episode_ref="EP672", title="EP672 title"):
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcript_dirs(monkeypatch, tmp_path)
+    paths = transcript_asset_paths(podcast_id, episode_ref, title)
+    paths.json_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"podcast_id": podcast_id, "episode_ref": episode_ref, "title": title, "segments": []}
+    paths.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return paths
+
+
+def _write_episode(monkeypatch, tmp_path, *, episode_ref, title, mapping_status="final"):
+    """Write one mapping and the boundary for the same title; return the mapping paths."""
+
+    mapping = _write_mapping(monkeypatch, tmp_path, episode_ref=episode_ref, title=title, mapping_status=mapping_status)
+    _write_external_boundary(monkeypatch, tmp_path, episode_ref=episode_ref, title=title)
+    return mapping
+
+
+def _report_payload(asset):
+    return json.loads(asset.report_json_path.read_text(encoding="utf-8"))
+
+
+def _contribution(payload):
+    """The report parts that a doubled episode would change (absolute paths dropped)."""
+
+    def without_path(items):
+        return [{key: value for key, value in item.items() if key != "source_mapping_path"} for item in items]
+
+    return {
+        "summary": payload["query_match_summary"],
+        "direct": without_path(payload["direct_podcast_evidence"]),
+        "inferred": without_path(payload["inferred_research_leads"]),
+        "needs": payload["external_verification_needs"],
+        "lineage": [
+            (item["role"], item["path"].rsplit("/", 1)[-1], item["sha256"]) for item in payload["input_set_lineage"]
+        ],
+    }
+
+
+def test_stock_lens_counts_an_episode_once_when_its_title_changed(monkeypatch, tmp_path):
+    import corpus_ingest_core.stock_lens as stock_lens
+
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    baseline = _report_payload(stock_lens.generate_stock_lens_report("gooaye", "台積電"))
+    assert baseline["warnings"] == []
+
+    old_mapping = _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 old title")
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    asset = stock_lens.generate_stock_lens_report("gooaye", "台積電", force=True)
+    payload = _report_payload(asset)
+
+    assert _contribution(payload) == _contribution(baseline)
+    assert payload["query_match_summary"]["matched_candidate_count"] == 1
+    assert asset.match_count == 1
+    assert [item["title"] for item in payload["direct_podcast_evidence"]] == ["EP672 new title"]
+    assert payload["warnings"] == [f"ignored stale industry mapping variant: {old_mapping.json_path.name}"]
+    assert asset.warning_count == 1
+    assert str(tmp_path) not in payload["warnings"][0]
+
+
+def test_stock_lens_decides_the_current_mapping_once_per_episode(monkeypatch, tmp_path):
+    import corpus_ingest_core.stock_lens as stock_lens
+    from corpus_ingest_core.canonical_transcript import CanonicalTranscriptIdentity
+
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    old_mapping = _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 old title")
+    transcript = _write_transcript(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    titles = iter(["EP672 new title", "EP672 old title", "EP672 old title"])
+
+    def flipping_identity(podcast_id, episode_ref):
+        return CanonicalTranscriptIdentity(
+            podcast_id=podcast_id,
+            episode_ref=episode_ref,
+            title=next(titles),
+            paths=transcript,
+            json_sha256="0" * 64,
+        )
+
+    monkeypatch.setattr(stock_lens, "current_canonical_transcript_identity", flipping_identity)
+
+    asset = stock_lens.generate_stock_lens_report("gooaye", "台積電")
+    payload = _report_payload(asset)
+
+    assert asset.match_count == 1
+    assert payload["query_match_summary"]["matched_candidate_count"] == 1
+    assert [item["title"] for item in payload["direct_podcast_evidence"]] == ["EP672 new title"]
+    assert payload["warnings"] == [f"ignored stale industry mapping variant: {old_mapping.json_path.name}"]
+
+
+def test_stock_lens_ignores_a_stale_variant_that_is_partial_draft(monkeypatch, tmp_path):
+    import corpus_ingest_core.stock_lens as stock_lens
+
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 old title", mapping_status="partial-draft")
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+
+    asset = stock_lens.generate_stock_lens_report("gooaye", "台積電")
+
+    assert asset.report_status == "final"
+    assert asset.match_count == 1
+
+
+@pytest.mark.parametrize("transcript_title", [None, "EP672 unrelated title"])
+def test_stock_lens_leaves_out_an_undecidable_episode_but_keeps_the_others(monkeypatch, tmp_path, transcript_title):
+    import corpus_ingest_core.stock_lens as stock_lens
+    from corpus_ingest_core.storage import external_data_boundary_asset_paths
+
+    old_mapping = _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 old title")
+    new_mapping = _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 new title")
+    other_mapping = _write_episode(monkeypatch, tmp_path, episode_ref="EP673", title="EP673 title")
+    _use_tmp_transcript_dirs(monkeypatch, tmp_path)
+    if transcript_title is not None:
+        _write_transcript(monkeypatch, tmp_path, episode_ref="EP672", title=transcript_title)
+
+    asset = stock_lens.generate_stock_lens_report("gooaye", "台積電")
+    payload = _report_payload(asset)
+
+    assert asset.report_json_path.is_file()
+    assert [item["episode_ref"] for item in payload["direct_podcast_evidence"]] == ["EP673"]
+    assert payload["query_match_summary"]["matched_candidate_count"] == 1
+    assert len(payload["external_verification_needs"]) == 1
+    lineage_names = {item["path"].rsplit("/", 1)[-1] for item in payload["input_set_lineage"]}
+    other_boundary = external_data_boundary_asset_paths("gooaye", "EP673", "EP673 title")
+    assert lineage_names == {other_mapping.json_path.name, other_boundary.json_path.name}
+    names = ", ".join(sorted((old_mapping.json_path.name, new_mapping.json_path.name)))
+    assert payload["warnings"] == [f"industry mapping variants could not be resolved for EP672: {names}"]
+    assert asset.warning_count == 1
+
+
+def test_stock_lens_with_one_mapping_per_episode_is_unchanged(monkeypatch, tmp_path):
+    import corpus_ingest_core.stock_lens as stock_lens
+
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP672", title="EP672 title")
+    _write_episode(monkeypatch, tmp_path, episode_ref="EP673", title="EP673 title")
+    _use_tmp_transcript_dirs(monkeypatch, tmp_path)
+
+    asset = stock_lens.generate_stock_lens_report("gooaye", "台積電")
+    payload = _report_payload(asset)
+
+    assert [item["episode_ref"] for item in payload["direct_podcast_evidence"]] == ["EP672", "EP673"]
+    assert payload["query_match_summary"] == {
+        "stock_query": "台積電",
+        "matched_candidate_count": 2,
+        "direct_podcast_evidence_count": 2,
+        "inferred_research_lead_count": 0,
+        "no_direct_podcast_evidence": False,
+    }
+    assert len(payload["external_verification_needs"]) == 2
+    assert len(payload["input_set_lineage"]) == 4
+    assert payload["warnings"] == []
+    assert asset.match_count == 2
+    assert asset.warning_count == 0

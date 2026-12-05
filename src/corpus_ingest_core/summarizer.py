@@ -9,10 +9,7 @@ from .config import load_podcast_profile
 from .errors import SummaryFailedError, TranscriptMissingError, TranscriptParseError
 from .models import SummaryAsset
 from .path_rename_retry import replace_with_retry
-from .storage import (
-    find_transcript_asset_paths,
-    summary_asset_path,
-)
+from .storage import TranscriptAssetPaths, summary_asset_path
 from .summary_profiles import SummaryProfile, resolve_summary_profile
 from .validator import validate_transcript
 
@@ -46,9 +43,14 @@ def summarize_episode(
     if validation.status == "partial" and not allow_partial:
         raise TranscriptParseError("transcript validation status is partial; pass --allow-partial to proceed.")
 
-    transcript_paths = find_transcript_asset_paths(podcast_id, episode_ref)
-    if transcript_paths is None:
+    # Built from the selection validate_transcript made: never a second, independent resolution.
+    if "json" not in validation.paths:
         raise TranscriptMissingError(f"Transcript JSON not found: {podcast_id}/{episode_ref}")
+    transcript_paths = TranscriptAssetPaths(
+        text_path=Path(validation.paths["text"]),
+        srt_path=Path(validation.paths["srt"]),
+        json_path=Path(validation.paths["json"]),
+    )
     if not transcript_paths.json_path.exists():
         raise TranscriptMissingError(f"Transcript JSON not found: {transcript_paths.json_path}")
     if not transcript_paths.text_path.exists():
