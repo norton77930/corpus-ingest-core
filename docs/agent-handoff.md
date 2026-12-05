@@ -311,8 +311,9 @@ nothing else. `yt-dlp` is already a dependency and already handles YouTube.
 **Also in scope by necessity.** Divergent title provenance
 (`corpus_local_transcription_runner` passes no `title`, so re-transcribing writes
 a trio at `{ref}__{ref}.*` while the ingest flow derives paths from
-`seed.title`; `storage.find_transcript_asset_paths` then resolves the ambiguity
-by `sorted()[0]`). A third source makes this more likely, not less.
+`seed.title`; `storage.find_transcript_asset_paths` then resolved the ambiguity
+by `sorted()[0]`). A third source makes this more likely, not less. SPEC063
+removed that function: the canonical transcript resolver is the only selector.
 
 #### Task C — clean up the `gb10` profile *(done)*
 

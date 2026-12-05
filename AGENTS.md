@@ -34,6 +34,8 @@ Also user-authorized: [SPEC061](specs/061-source-preparation-operator-recovery/p
 operator recovery of source preparation jobs; implementation merged; local verification complete. Select it explicitly as well.
 Also user-authorized: [SPEC062](specs/062-source-preparation-operator-unblock/plan.md)
 operator unblock of a source whose last preparation failed; implementation merged; local verification complete; a confirmed unblock on real data is left to the operator. Select it explicitly as well.
+Also user-authorized: [SPEC063](specs/063-transcript-and-variant-consistency/plan.md)
+transcript and title-variant consistency; implemented; local verification complete; a warning count on the real corpus is left to the operator. Select it explicitly as well.
 [SPEC059](specs/059-source-learning-reliability/plan.md)
 and [SPEC058](specs/058-learning-mcp-acceptance/plan.md) describe historical work.
 Historical source learning entry: [SPEC057 plan](specs/057-source-learning-entry-skill/plan.md).

@@ -333,6 +333,166 @@ def test_rebuild_cache_skips_ambiguous_transcript_and_indexes_the_rest(monkeypat
     assert any("gooaye/EPX" in problem and "ambiguous" in problem for problem in result.problems)
 
 
+def _read_episode_row(db_path, episode_ref):
+    with sqlite3.connect(db_path) as connection:
+        connection.row_factory = sqlite3.Row
+        row = connection.execute("select * from episodes where episode_ref = ?", (episode_ref,)).fetchone()
+        segment_texts = [
+            segment["text"]
+            for segment in connection.execute(
+                "select text from transcript_segments where episode_ref = ? order by start", (episode_ref,)
+            )
+        ]
+    return row, segment_texts
+
+
+def test_index_episode_takes_every_column_from_the_seeded_variant(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import index_episode
+
+    alpha = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Alpha",
+        segments=[
+            {"id": 1, "start": 1.0, "end": 2.0, "text": "alpha only one"},
+            {"id": 2, "start": 3.0, "end": 4.0, "text": "alpha only two"},
+            {"id": 3, "start": 5.0, "end": 6.0, "text": "alpha only three"},
+        ],
+    )
+    zeta = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Zeta",
+        segments=[{"id": 1, "start": 7.0, "end": 9.0, "text": "zeta only"}],
+    )
+    _write_seed(monkeypatch, tmp_path, episode_ref="EP1", title="Zeta")
+    assert alpha.json_path.name < zeta.json_path.name
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = index_episode("gooaye", "EP1", db_path=db_path)
+
+    row, segment_texts = _read_episode_row(db_path, "EP1")
+    assert row["transcript_status"] == "valid"
+    assert row["segment_count"] == 1
+    assert row["title"] == "Zeta"
+    assert segment_texts == ["zeta only"]
+    assert row["transcript_json_path"] == str(zeta.json_path)
+    assert row["transcript_text_path"] == str(zeta.text_path)
+    assert row["transcript_srt_path"] == str(zeta.srt_path)
+    assert result.transcript_segment_count == 1
+
+
+def test_index_episode_uses_the_selection_validation_made_even_if_a_variant_appears_later(monkeypatch, tmp_path):
+    from corpus_ingest_core import cache
+
+    alpha = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Alpha",
+        segments=[
+            {"id": 1, "start": 1.0, "end": 2.0, "text": "alpha only one"},
+            {"id": 2, "start": 3.0, "end": 4.0, "text": "alpha only two"},
+            {"id": 3, "start": 5.0, "end": 6.0, "text": "alpha only three"},
+        ],
+    )
+    real_validate = cache.validate_transcript
+
+    def validate_then_add_a_variant(podcast_id, episode_ref):
+        result = real_validate(podcast_id, episode_ref)
+        _write_transcript(
+            monkeypatch,
+            tmp_path,
+            episode_ref="EP1",
+            title="Zeta",
+            segments=[{"id": 1, "start": 7.0, "end": 9.0, "text": "zeta only"}],
+        )
+        _write_seed(monkeypatch, tmp_path, episode_ref="EP1", title="Zeta")
+        return result
+
+    monkeypatch.setattr(cache, "validate_transcript", validate_then_add_a_variant)
+    db_path = tmp_path / "cache.sqlite3"
+
+    cache.index_episode("gooaye", "EP1", db_path=db_path)
+
+    row, segment_texts = _read_episode_row(db_path, "EP1")
+    assert row["transcript_status"] == "valid"
+    assert row["segment_count"] == 3
+    assert row["title"] == "Alpha"
+    assert segment_texts == ["alpha only one", "alpha only two", "alpha only three"]
+    assert row["transcript_json_path"] == str(alpha.json_path)
+    assert row["transcript_text_path"] == str(alpha.text_path)
+    assert row["transcript_srt_path"] == str(alpha.srt_path)
+
+
+def test_index_episode_skips_a_first_sorted_file_that_fails_identity(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import index_episode
+
+    wrong_ref = json.dumps(
+        {
+            "podcast_id": "gooaye",
+            "episode_ref": "EP999",
+            "title": "Alpha",
+            "segment_count": 2,
+            "segments": [
+                {"id": 1, "start": 1.0, "end": 2.0, "text": "alpha wrong one"},
+                {"id": 2, "start": 3.0, "end": 4.0, "text": "alpha wrong two"},
+            ],
+        }
+    )
+    alpha = _write_transcript(monkeypatch, tmp_path, episode_ref="EP1", title="Alpha", json_text=wrong_ref)
+    zeta = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Zeta",
+        segments=[{"id": 1, "start": 7.0, "end": 9.0, "text": "zeta only"}],
+    )
+    assert alpha.json_path.name < zeta.json_path.name
+    db_path = tmp_path / "cache.sqlite3"
+
+    index_episode("gooaye", "EP1", db_path=db_path)
+
+    row, segment_texts = _read_episode_row(db_path, "EP1")
+    assert row["transcript_status"] == "valid"
+    assert row["segment_count"] == 1
+    assert row["title"] == "Zeta"
+    assert segment_texts == ["zeta only"]
+    assert row["transcript_json_path"] == str(zeta.json_path)
+    assert row["transcript_text_path"] == str(zeta.text_path)
+    assert row["transcript_srt_path"] == str(zeta.srt_path)
+
+
+def test_index_episode_stores_nothing_from_files_when_none_is_identity_valid(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import index_episode
+
+    for title in ("Alpha", "Zeta"):
+        wrong_ref = json.dumps(
+            {
+                "podcast_id": "gooaye",
+                "episode_ref": "EP999",
+                "title": f"{title} wrong title",
+                "segment_count": 1,
+                "segments": [{"id": 1, "start": 1.0, "end": 2.0, "text": f"{title} wrong text"}],
+            }
+        )
+        _write_transcript(monkeypatch, tmp_path, episode_ref="EP1", title=title, json_text=wrong_ref)
+    db_path = tmp_path / "cache.sqlite3"
+
+    index_episode("gooaye", "EP1", db_path=db_path)
+
+    row, segment_texts = _read_episode_row(db_path, "EP1")
+    assert row["transcript_status"] == "missing"
+    assert row["transcript_json_path"] is None
+    assert row["transcript_text_path"] is None
+    assert row["transcript_srt_path"] is None
+    assert row["title"] == "EP1"
+    assert row["segment_count"] == 0
+    assert segment_texts == []
+
+
 def test_index_episode_reads_null_segment_text_as_empty(monkeypatch, tmp_path):
     from corpus_ingest_core.cache import index_episode
 

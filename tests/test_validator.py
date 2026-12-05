@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import sys
 
+import pytest
+
 
 def _use_tmp_transcripts_dir(monkeypatch, tmp_path):
     from corpus_ingest_core import storage
@@ -199,6 +201,154 @@ def test_validate_transcript_legacy_metadata_warns_but_stays_valid(monkeypatch, 
     assert result.valid is True
     assert result.status == "valid"
     assert any("legacy" in warning for warning in result.warnings)
+
+
+def _write_with_transcriber(monkeypatch, tmp_path):
+    """Write a transcript through the transcriber's own writer, empty-text segment included."""
+
+    import corpus_ingest_core.transcriber as transcriber
+    from corpus_ingest_core.models import AudioAsset
+    from corpus_ingest_core.storage import transcript_asset_paths
+
+    _use_tmp_transcripts_dir(monkeypatch, tmp_path)
+    audio_path = tmp_path / "audio.mp3"
+    audio_path.write_bytes(b"audio")
+    audio_asset = AudioAsset(
+        podcast_id="gooaye",
+        episode_ref="EP672",
+        title="EP672 title",
+        source_url="https://example.com/audio.mp3",
+        local_path=audio_path,
+        size_bytes=5,
+        downloaded=False,
+        already_exists=True,
+    )
+    paths = transcript_asset_paths("gooaye", "EP672", "EP672 title")
+    transcriber._write_transcript_outputs(
+        paths=paths,
+        audio_asset=audio_asset,
+        model_name="tiny",
+        language="zh",
+        device="cpu",
+        compute_type="int8",
+        vad_filter=False,
+        segments=[
+            {"id": 1, "start": 0.0, "end": 1.25, "text": "第一段"},
+            {"id": 2, "start": 2.0, "end": 3.0, "text": ""},
+            {"id": 3, "start": 65.123, "end": 66.5, "text": "第二段"},
+        ],
+        completed=True,
+    )
+    return paths
+
+
+def _without_warnings(result) -> dict:
+    fields = dict(vars(result))
+    fields.pop("warnings")
+    return fields
+
+
+def test_validate_transcript_written_by_the_transcriber_has_no_mismatch_warning(monkeypatch, tmp_path):
+    from corpus_ingest_core.validator import validate_transcript
+
+    _write_with_transcriber(monkeypatch, tmp_path)
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.status == "valid"
+    assert result.segment_count == 3
+    assert result.warnings == []
+
+
+def test_validate_transcript_warns_when_txt_does_not_match_json(monkeypatch, tmp_path):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_with_transcriber(monkeypatch, tmp_path)
+    baseline = validate_transcript("gooaye", "EP672")
+    paths.text_path.write_text("第三段\n\n第二段\n", encoding="utf-8")
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.warnings == [
+        *baseline.warnings,
+        f"transcript TXT does not match the JSON segments: {paths.text_path.name}",
+    ]
+    assert _without_warnings(result) == _without_warnings(baseline)
+
+
+def test_validate_transcript_warns_when_srt_does_not_match_json(monkeypatch, tmp_path):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_with_transcriber(monkeypatch, tmp_path)
+    baseline = validate_transcript("gooaye", "EP672")
+    srt = paths.srt_path.read_text(encoding="utf-8")
+    paths.srt_path.write_text(srt.replace("00:00:01,250", "00:00:01,260"), encoding="utf-8")
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.warnings == [
+        *baseline.warnings,
+        f"transcript SRT does not match the JSON segments: {paths.srt_path.name}",
+    ]
+    assert _without_warnings(result) == _without_warnings(baseline)
+
+
+def test_validate_transcript_mismatch_warning_keeps_partial_status(monkeypatch, tmp_path):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_transcript(monkeypatch, tmp_path, segment_count=99)
+    paths.srt_path.write_text(
+        "1\n00:00:00,000 --> 00:00:01,250\n第一段\n\n2\n00:01:05,123 --> 00:01:06,500\n第二段\n", encoding="utf-8"
+    )
+    baseline = validate_transcript("gooaye", "EP672")
+    paths.text_path.write_text("第三段\n第二段\n", encoding="utf-8")
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert baseline.status == "partial"
+    assert result.warnings == [
+        *baseline.warnings,
+        f"transcript TXT does not match the JSON segments: {paths.text_path.name}",
+    ]
+    assert _without_warnings(result) == _without_warnings(baseline)
+
+
+@pytest.mark.parametrize(
+    ("segment_index", "bad_end"),
+    [(1, float("nan")), (2, float("inf")), (2, 1e306)],
+    ids=["nan-middle-end", "inf-last-end", "finite-but-overflows-in-milliseconds"],
+)
+def test_validate_transcript_does_not_raise_on_a_timestamp_the_srt_cannot_render(
+    monkeypatch, tmp_path, segment_index, bad_end
+):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_with_transcriber(monkeypatch, tmp_path)
+    payload = json.loads(paths.json_path.read_text(encoding="utf-8"))
+    payload["segments"][segment_index]["end"] = bad_end
+    paths.json_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.status == "valid"
+    assert result.problems == []
+    assert result.segment_count == 3
+    assert not any("does not match" in warning for warning in result.warnings)
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_validate_transcript_ignores_line_ending_differences(monkeypatch, tmp_path, newline):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_with_transcriber(monkeypatch, tmp_path)
+    for path in (paths.text_path, paths.srt_path):
+        content = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        path.write_bytes(content.replace("\n", newline).encode("utf-8"))
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.status == "valid"
+    assert result.warnings == []
 
 
 def test_validate_transcript_cli_outputs_json(monkeypatch, capsys):

@@ -212,22 +212,6 @@ def transcript_asset_paths(podcast_id: str, episode_ref: str, title: str) -> Tra
     )
 
 
-def find_transcript_asset_paths(podcast_id: str, episode_ref: str) -> TranscriptAssetPaths | None:
-    """依 episode_ref 尋找既有逐字稿輸出路徑。"""
-
-    transcript_dir = TRANSCRIPTS_DIR / _safe_slug(podcast_id, "podcast_id")
-    safe_ref = _safe_episode_ref(episode_ref)
-    matches = sorted(transcript_dir.glob(f"{safe_ref}__*.json"))
-    if not matches:
-        return None
-    json_path = matches[0]
-    return TranscriptAssetPaths(
-        text_path=json_path.with_suffix(".txt"),
-        srt_path=json_path.with_suffix(".srt"),
-        json_path=json_path,
-    )
-
-
 def title_slug(title: str, fallback: str) -> str:
     """將 episode title 轉成適合 Windows 檔名的短 slug。"""
 

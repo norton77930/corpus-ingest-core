@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 from . import storage
 from .canonical_transcript import resolve_canonical_transcript_asset_paths
 from .models import TranscriptValidationResult
+from .transcript_rendering import render_transcript_srt, render_transcript_text
 
 
 class _NormalizedSegment(TypedDict):
@@ -140,6 +141,7 @@ def validate_transcript(podcast_id: str, episode_ref: str) -> TranscriptValidati
     text_length = _text_length(paths.text_path)
     srt_length = _text_length(paths.srt_path)
     _add_legacy_metadata_warnings(payload, warnings)
+    _add_rendering_mismatch_warnings(paths, normalized_segments, warnings)
 
     partial_problems: list[str] = []
     if payload.get("completed") is False:
@@ -291,6 +293,38 @@ def _text_length(path: Path) -> int:
         return len(path.read_text(encoding="utf-8"))
     except OSError:
         return 0
+
+
+def _add_rendering_mismatch_warnings(paths, segments: list[_NormalizedSegment], warnings: list[str]) -> None:
+    """Warn when the TXT or SRT is not what the transcriber renders from the JSON segments.
+
+    Line endings are normalised on both sides: ``write_text`` writes CRLF on
+    Windows and LF elsewhere, so a pure CRLF/LF difference is not a mismatch. A
+    file that cannot be read or decoded gets no warning here. A timestamp the
+    SRT cannot render (NaN, Infinity, or a value that overflows in milliseconds)
+    skips the SRT comparison only; the TXT uses no timestamps.
+    """
+
+    expected_outputs = [("TXT", paths.text_path, render_transcript_text(segments))]
+    try:
+        expected_outputs.append(("SRT", paths.srt_path, render_transcript_srt(segments)))
+    except (ValueError, OverflowError):
+        pass
+    for label, path, expected in expected_outputs:
+        actual = _read_normalized_text(path)
+        if actual is not None and actual != _normalize_line_endings(expected):
+            warnings.append(f"transcript {label} does not match the JSON segments: {path.name}")
+
+
+def _read_normalized_text(path: Path) -> str | None:
+    try:
+        return _normalize_line_endings(path.read_bytes().decode("utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _normalize_line_endings(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _safe_int(value: Any) -> int:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,7 @@ from .errors import (
 from .models import AudioAsset, TranscriptAsset
 from .path_rename_retry import replace_with_retry
 from .storage import transcript_asset_paths
+from .transcript_rendering import format_srt_timestamp, render_transcript_srt, render_transcript_text
 from .validator import validate_transcript
 
 DEFAULT_TRANSCRIPTION_MODEL = "tiny"
@@ -239,13 +241,11 @@ def _write_transcript_outputs(
     completed: bool,
 ) -> None:
     part_paths = _transcript_part_paths(paths)
+    target_paths = [paths.text_path, paths.srt_path, paths.json_path]
     try:
         paths.text_path.parent.mkdir(parents=True, exist_ok=True)
         _cleanup_paths(part_paths)
-        part_paths[0].write_text(
-            "".join(f"{segment['text']}\n" for segment in segments),
-            encoding="utf-8",
-        )
+        part_paths[0].write_text(render_transcript_text(segments), encoding="utf-8")
         part_paths[1].write_text(_segments_to_srt(segments), encoding="utf-8")
         payload = {
             "podcast_id": audio_asset.podcast_id,
@@ -269,11 +269,77 @@ def _write_transcript_outputs(
             "segments": segments,
         }
         part_paths[2].write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        for part_path, target_path in zip(part_paths, [paths.text_path, paths.srt_path, paths.json_path], strict=True):
-            replace_with_retry(part_path, target_path)
+        previous_bytes = [_read_previous_bytes(target_path) for target_path in target_paths]
     except OSError as exc:
         _cleanup_paths(part_paths)
         raise TranscriptionFailedError(f"Failed to write the transcript: {exc}") from exc
+
+    # Each replace is atomic, the set of three is not: on any failure once replacing
+    # has started, put back every target its .part already replaced. JSON goes last.
+    try:
+        for part_path, target_path in zip(part_paths, target_paths, strict=True):
+            replace_with_retry(part_path, target_path)
+    except BaseException as exc:
+        try:
+            _restore_transcript_targets(part_paths, target_paths, previous_bytes, exc)
+        finally:
+            _cleanup_paths(part_paths)
+        if isinstance(exc, OSError):
+            raise TranscriptionFailedError(f"Failed to write the transcript: {exc}") from exc
+        raise
+
+
+def _read_previous_bytes(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _restore_transcript_targets(
+    part_paths: list[Path],
+    target_paths: list[Path],
+    previous_bytes: list[bytes | None],
+    failure: BaseException,
+) -> None:
+    """Put back the targets a failed write already replaced.
+
+    A target was replaced exactly when its ``.part`` file is gone, because the
+    replace moves it there; a target whose ``.part`` is still present was not
+    touched, so it is left alone (it may be the very file another program holds).
+    Previous content goes back through a staged file and a replace, never an
+    in-place write; a target that did not exist before is removed.
+    """
+
+    restore_errors: list[Exception] = []
+    for part_path, target_path, previous in zip(part_paths, target_paths, previous_bytes, strict=True):
+        try:
+            if part_path.exists():
+                continue
+            if previous is None:
+                target_path.unlink(missing_ok=True)
+            else:
+                _replace_with_bytes(target_path, previous)
+        except Exception as restore_error:
+            restore_errors.append(restore_error)
+    if restore_errors:
+        affected = ", ".join(str(target_path) for target_path in target_paths)
+        raise TranscriptionFailedError(
+            f"Failed to write the transcript ({failure}) and restoring the previous transcript also failed "
+            f"({restore_errors[0]}); the transcript files may be inconsistent: {affected}"
+        ) from restore_errors[0]
+
+
+def _replace_with_bytes(destination: Path, raw: bytes) -> None:
+    stage = destination.with_name(f".restore-{uuid.uuid4().hex[:8]}-{destination.name}")
+    try:
+        stage.write_bytes(raw)
+        replace_with_retry(stage, destination)
+    finally:
+        try:
+            stage.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _write_progress_output(
@@ -349,24 +415,7 @@ def _last_segment_end(segments: list[dict[str, Any]]) -> float | None:
     return float(segments[-1]["end"])
 
 
-def _segments_to_srt(segments: list[dict[str, Any]]) -> str:
-    blocks = []
-    for index, segment in enumerate(segments, start=1):
-        blocks.append(
-            "\n".join(
-                [
-                    str(index),
-                    f"{_format_srt_timestamp(segment['start'])} --> {_format_srt_timestamp(segment['end'])}",
-                    segment["text"],
-                ]
-            )
-        )
-    return "\n\n".join(blocks) + ("\n" if blocks else "")
-
-
-def _format_srt_timestamp(seconds: float) -> str:
-    milliseconds_total = int(round(seconds * 1000))
-    hours, remainder = divmod(milliseconds_total, 3_600_000)
-    minutes, remainder = divmod(remainder, 60_000)
-    whole_seconds, milliseconds = divmod(remainder, 1_000)
-    return f"{hours:02d}:{minutes:02d}:{whole_seconds:02d},{milliseconds:03d}"
+# The rendering lives in transcript_rendering so the validator can compare against
+# it; these historical names stay importable.
+_segments_to_srt = render_transcript_srt
+_format_srt_timestamp = format_srt_timestamp

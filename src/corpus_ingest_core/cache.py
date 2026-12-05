@@ -137,12 +137,21 @@ def index_episode(
         validation = validate_transcript(podcast_id, episode_ref)
     except CanonicalTranscriptResolutionError as exc:
         raise EpisodeIndexError(f"Failed to index episode {podcast_id}/{episode_ref}: {exc}") from exc
+    # Built from the selection validate_transcript made: never a second, independent resolution.
+    transcript_paths = (
+        storage.TranscriptAssetPaths(
+            text_path=Path(validation.paths["text"]),
+            srt_path=Path(validation.paths["srt"]),
+            json_path=Path(validation.paths["json"]),
+        )
+        if "json" in validation.paths
+        else None
+    )
     problems = list(validation.problems)
     warnings = list(validation.warnings)
     fts_available = is_fts5_available(resolved_path)
     if not fts_available:
         warnings.append(FTS_UNAVAILABLE_WARNING)
-    transcript_paths = storage.find_transcript_asset_paths(podcast_id, episode_ref)
     title = episode_ref
     transcript_segment_count = 0
     segments: list[dict[str, Any]] = []

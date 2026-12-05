@@ -73,6 +73,92 @@ def test_summarize_episode_generates_markdown_from_transcript(monkeypatch, tmp_p
     assert "deterministic extractive-template summarizer" in content
 
 
+def test_summarize_episode_builds_the_summary_from_the_seeded_variant(monkeypatch, tmp_path):
+    import corpus_ingest_core.summarizer as summarizer
+    from corpus_ingest_core import storage
+
+    alpha = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Alpha",
+        segments=[
+            {"id": 1, "start": 0.0, "end": 5.0, "text": "alphaonly opening remarks"},
+            {"id": 2, "start": 6.0, "end": 9.0, "text": "alphaonly closing remarks"},
+        ],
+    )
+    zeta = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Zeta",
+        segments=[{"id": 1, "start": 0.0, "end": 5.0, "text": "zetaonly seeded remarks"}],
+    )
+    assert alpha.json_path.name < zeta.json_path.name
+    seed_path = storage.corpus_episode_seed_asset_path("gooaye", "EP1")
+    seed_path.parent.mkdir(parents=True, exist_ok=True)
+    seed_path.write_text(
+        json.dumps({"podcast_id": "gooaye", "episode_ref": "EP1", "title": "Zeta"}),
+        encoding="utf-8",
+    )
+
+    asset = summarizer.summarize_episode("gooaye", "EP1")
+
+    content = Path(asset.summary_path).read_text(encoding="utf-8")
+    assert "zetaonly" in content
+    assert "alphaonly" not in content
+    assert "- Title: Zeta" in content
+    assert "- Transcript segments: 1" in content
+    assert asset.transcript_json_path == zeta.json_path
+    assert asset.segment_count == 1
+
+
+def test_summarize_episode_uses_the_selection_validation_made_even_if_a_variant_appears_later(monkeypatch, tmp_path):
+    import corpus_ingest_core.summarizer as summarizer
+    from corpus_ingest_core import storage
+
+    alpha = _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Alpha",
+        segments=[
+            {"id": 1, "start": 0.0, "end": 5.0, "text": "alphaonly opening remarks"},
+            {"id": 2, "start": 6.0, "end": 9.0, "text": "alphaonly closing remarks"},
+        ],
+    )
+    real_validate = summarizer.validate_transcript
+
+    def validate_then_add_a_variant(podcast_id, episode_ref):
+        result = real_validate(podcast_id, episode_ref)
+        _write_transcript(
+            monkeypatch,
+            tmp_path,
+            episode_ref="EP1",
+            title="Zeta",
+            segments=[{"id": 1, "start": 0.0, "end": 5.0, "text": "zetaonly seeded remarks"}],
+        )
+        seed_path = storage.corpus_episode_seed_asset_path("gooaye", "EP1")
+        seed_path.parent.mkdir(parents=True, exist_ok=True)
+        seed_path.write_text(
+            json.dumps({"podcast_id": "gooaye", "episode_ref": "EP1", "title": "Zeta"}),
+            encoding="utf-8",
+        )
+        return result
+
+    monkeypatch.setattr(summarizer, "validate_transcript", validate_then_add_a_variant)
+
+    asset = summarizer.summarize_episode("gooaye", "EP1")
+
+    content = Path(asset.summary_path).read_text(encoding="utf-8")
+    assert "alphaonly" in content
+    assert "zetaonly" not in content
+    assert "- Title: Alpha" in content
+    assert "- Transcript segments: 2" in content
+    assert asset.transcript_json_path == alpha.json_path
+    assert asset.segment_count == 2
+
+
 def test_summarize_episode_raises_when_transcript_missing(monkeypatch, tmp_path):
     import corpus_ingest_core.summarizer as summarizer
     from corpus_ingest_core.errors import TranscriptMissingError

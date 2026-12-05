@@ -27,6 +27,7 @@ def _write_transcript(
     completed=True,
 ):
     from corpus_ingest_core.storage import transcript_asset_paths
+    from corpus_ingest_core.transcript_rendering import render_transcript_srt, render_transcript_text
 
     _use_tmp_data_dirs(monkeypatch, tmp_path)
     if segments is None:
@@ -40,12 +41,9 @@ def _write_transcript(
 
     paths = transcript_asset_paths(podcast_id, episode_ref, title)
     paths.text_path.parent.mkdir(parents=True, exist_ok=True)
-    paths.text_path.write_text("\n".join(segment["text"] for segment in segments), encoding="utf-8")
+    paths.text_path.write_text(render_transcript_text(segments), encoding="utf-8")
     paths.srt_path.write_text(
-        "\n".join(
-            f"{index}\n00:00:00,000 --> 00:00:01,000\n{segment['text']}\n"
-            for index, segment in enumerate(segments, start=1)
-        ),
+        render_transcript_srt(segments),
         encoding="utf-8",
     )
     payload = {

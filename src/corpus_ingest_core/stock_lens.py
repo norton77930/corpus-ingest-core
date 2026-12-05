@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from . import storage
+from .canonical_transcript import CanonicalTranscriptResolutionError, current_canonical_transcript_identity
 from .config import load_podcast_profile
 from .errors import StockLensReportFailedError, StockLensReportInputError
 from .gooaye_lens import load_gooaye_lens_model
@@ -66,14 +67,31 @@ def generate_stock_lens_report(
     if not mapping_paths:
         warnings.append(f"industry mapping artifacts missing: {podcast_id}")
 
-    for mapping_path in mapping_paths:
-        mapping_payload = _load_mapping_payload(mapping_path)
-        if _required_text(mapping_payload, "mapping_mode") != SUPPORTED_MAPPING_MODE:
-            raise StockLensReportInputError(f"Unsupported industry mapping mode: {mapping_path}")
-        if mapping_payload.get("podcast_id") != podcast_id:
-            raise StockLensReportInputError("industry mapping identity does not match podcast")
+    loaded_mappings = [_load_checked_mapping(podcast_id, mapping_path) for mapping_path in mapping_paths]
+    mapping_groups = _group_mappings_by_episode(mapping_paths, loaded_mappings)
+    reported_unresolved: set[str] = set()
+    chosen_by_episode: dict[str, Path | None] = {}
+
+    for mapping_path, loaded in zip(mapping_paths, loaded_mappings, strict=True):
+        if isinstance(loaded, StockLensReportInputError):
+            raise loaded
+        mapping_payload = loaded
         episode_ref = _required_text(mapping_payload, "episode_ref")
         title = _required_text(mapping_payload, "title")
+        group = mapping_groups[episode_ref]
+        if len(group) > 1:
+            if episode_ref not in chosen_by_episode:
+                chosen_by_episode[episode_ref] = _current_mapping_path(podcast_id, episode_ref, group)
+            chosen = chosen_by_episode[episode_ref]
+            if chosen is None:
+                if episode_ref not in reported_unresolved:
+                    reported_unresolved.add(episode_ref)
+                    names = ", ".join(sorted(path.name for path in group))
+                    warnings.append(f"industry mapping variants could not be resolved for {episode_ref}: {names}")
+                continue
+            if chosen != mapping_path:
+                warnings.append(f"ignored stale industry mapping variant: {mapping_path.name}")
+                continue
         boundary_payload = _load_boundary_payload(
             podcast_id=podcast_id,
             episode_ref=episode_ref,
@@ -190,6 +208,49 @@ def generate_stock_lens_report(
 def _mapping_paths(podcast_id: str) -> list[Path]:
     mapping_dir = storage.MAPPINGS_DIR / podcast_id
     return sorted(mapping_dir.glob("*.industry-map.json"))
+
+
+def _load_checked_mapping(podcast_id: str, mapping_path: Path) -> dict[str, Any] | StockLensReportInputError:
+    """Load and validate one mapping; return the error instead of raising so the loop raises it in file order."""
+
+    try:
+        payload = _load_mapping_payload(mapping_path)
+        if _required_text(payload, "mapping_mode") != SUPPORTED_MAPPING_MODE:
+            raise StockLensReportInputError(f"Unsupported industry mapping mode: {mapping_path}")
+        if payload.get("podcast_id") != podcast_id:
+            raise StockLensReportInputError("industry mapping identity does not match podcast")
+        _required_text(payload, "episode_ref")
+        _required_text(payload, "title")
+    except StockLensReportInputError as exc:
+        return exc
+    return payload
+
+
+def _group_mappings_by_episode(
+    mapping_paths: list[Path],
+    loaded_mappings: list[dict[str, Any] | StockLensReportInputError],
+) -> dict[str, dict[Path, str]]:
+    """Group the valid mapping files (path -> title) by the episode_ref inside their payload."""
+
+    groups: dict[str, dict[Path, str]] = {}
+    for mapping_path, loaded in zip(mapping_paths, loaded_mappings, strict=True):
+        if isinstance(loaded, StockLensReportInputError):
+            continue
+        groups.setdefault(loaded["episode_ref"], {})[mapping_path] = loaded["title"]
+    return groups
+
+
+def _current_mapping_path(podcast_id: str, episode_ref: str, group: dict[Path, str]) -> Path | None:
+    """Return the group's one file titled like the canonical transcript, or None when undecidable."""
+
+    try:
+        identity = current_canonical_transcript_identity(podcast_id, episode_ref)
+    except CanonicalTranscriptResolutionError:
+        return None
+    if identity is None:
+        return None
+    matching = [path for path, title in group.items() if title == identity.title]
+    return matching[0] if len(matching) == 1 else None
 
 
 def _load_mapping_payload(json_path: Path) -> dict[str, Any]:
