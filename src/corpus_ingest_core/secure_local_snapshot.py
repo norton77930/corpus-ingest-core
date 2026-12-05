@@ -6,11 +6,16 @@ import os
 import stat
 import sys
 from dataclasses import dataclass
+from enum import Enum
 from itertools import islice
 from pathlib import Path
 from typing import Any
 
 _MAX_DIRECTORY_ENTRIES = 4_096
+# An antivirus scanner or indexer may move a freshly written file's timestamps
+# shortly after its writer closed it, so a timestamp-only refusal is retried.
+# Bounded (and never time-based) so that a file that keeps changing is refused.
+_SNAPSHOT_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -45,7 +50,13 @@ def secure_read_bytes(root: Path, path: Path, *, max_bytes: int, require_single_
 def secure_snapshot(
     root: Path, path: Path, *, max_bytes: int, require_single_link: bool = False
 ) -> SecureLocalSnapshot | None:
-    """Prove stable, regular, in-root bytes across pathname and handle races."""
+    """Prove stable, regular, in-root bytes across pathname and handle races.
+
+    A returned snapshot always comes from one complete attempt in which every
+    check passed.  With ``require_single_link`` an attempt refused only because
+    a timestamp moved on an otherwise unchanged file is repeated from scratch,
+    at most ``_SNAPSHOT_ATTEMPTS`` times in total; any other refusal is final.
+    """
 
     if (
         type(require_single_link) is not bool
@@ -58,19 +69,50 @@ def secure_snapshot(
     if checked_root is None:
         return None
     candidate = _lexically_contained_candidate(checked_root.lexical_path, path)
-    if candidate is None or not _safe_parent_chain(checked_root, candidate):
+    if candidate is None:
         return None
+    attempts = _SNAPSHOT_ATTEMPTS if require_single_link else 1
+    for _ in range(attempts):
+        outcome = _snapshot_attempt(
+            checked_root, candidate, max_bytes=max_bytes, require_single_link=require_single_link
+        )
+        if isinstance(outcome, SecureLocalSnapshot):
+            return outcome
+        if outcome is not _Refusal.TIMESTAMP_DRIFT:
+            return None
+    return None
+
+
+class _Refusal(Enum):
+    """Why one snapshot attempt failed; only TIMESTAMP_DRIFT permits another."""
+
+    REFUSED = "refused"
+    TIMESTAMP_DRIFT = "timestamp_drift"
+
+
+def _snapshot_attempt(
+    checked_root: _Root, candidate: Path, *, max_bytes: int, require_single_link: bool
+) -> SecureLocalSnapshot | _Refusal:
+    """Run the complete single-attempt proof with fresh stats, handle and read.
+
+    Every timestamp comparison runs only after all other checks of its two rows
+    have passed, and its mismatch is classified by ``_timestamp_drift_or_refused``.
+    Every other failure is ``_Refusal.REFUSED``.
+    """
+
+    if not _safe_parent_chain(checked_root, candidate):
+        return _Refusal.REFUSED
     try:
         before = candidate.lstat()
     except OSError:
-        return None
+        return _Refusal.REFUSED
     if (
         _is_reparse(before)
         or not stat.S_ISREG(before.st_mode)
         or before.st_size > max_bytes
         or (require_single_link and before.st_nlink != 1)
     ):
-        return None
+        return _Refusal.REFUSED
     identity = _identity(before)
     descriptor: int | None = None
     try:
@@ -81,11 +123,13 @@ def secure_snapshot(
             or _is_reparse(opened)
             or _identity(opened) != identity
             or opened.st_size > max_bytes
-            or (require_single_link and (opened.st_nlink != 1 or _content_stamp(opened) != _content_stamp(before)))
+            or (require_single_link and opened.st_nlink != 1)
             or not _opened_handle_is_contained(checked_root.resolved_path, descriptor)
             or (require_single_link and not _safe_parent_chain(checked_root, candidate))
         ):
-            return None
+            return _Refusal.REFUSED
+        if require_single_link and _content_stamp(opened) != _content_stamp(before):
+            return _timestamp_drift_or_refused(before, opened)
         if require_single_link:
             before_read = candidate.lstat()
             if (
@@ -93,29 +137,27 @@ def secure_snapshot(
                 or not stat.S_ISREG(before_read.st_mode)
                 or _identity(before_read) != identity
                 or before_read.st_nlink != 1
-                or _content_stamp(before_read) != _content_stamp(before)
-                or before_read.st_ctime_ns != before.st_ctime_ns
             ):
-                return None
+                return _Refusal.REFUSED
+            if _content_stamp(before_read) != _content_stamp(before) or before_read.st_ctime_ns != before.st_ctime_ns:
+                return _timestamp_drift_or_refused(before, before_read)
         raw = _read_descriptor_once(descriptor, opened.st_size)
         after_handle = os.fstat(descriptor)
         if (
             _identity(after_handle) != identity
+            or _is_reparse(after_handle)
             or after_handle.st_size != opened.st_size
             or len(raw) != opened.st_size
             or len(raw) > max_bytes
-            or (
-                require_single_link
-                and (
-                    after_handle.st_nlink != 1
-                    or _content_stamp(after_handle) != _content_stamp(opened)
-                    or after_handle.st_ctime_ns != opened.st_ctime_ns
-                )
-            )
+            or (require_single_link and after_handle.st_nlink != 1)
         ):
-            return None
+            return _Refusal.REFUSED
+        if require_single_link and (
+            _content_stamp(after_handle) != _content_stamp(opened) or after_handle.st_ctime_ns != opened.st_ctime_ns
+        ):
+            return _timestamp_drift_or_refused(opened, after_handle)
     except OSError:
-        return None
+        return _Refusal.REFUSED
     finally:
         if descriptor is not None:
             try:
@@ -125,24 +167,39 @@ def secure_snapshot(
     try:
         after_path = candidate.lstat()
     except OSError:
-        return None
+        return _Refusal.REFUSED
     if (
         _is_reparse(after_path)
         or not stat.S_ISREG(after_path.st_mode)
         or _identity(after_path) != identity
-        or (
-            require_single_link
-            and (
-                after_path.st_nlink != 1
-                or _content_stamp(after_path) != _content_stamp(before)
-                or after_path.st_ctime_ns != before.st_ctime_ns
-            )
-        )
+        or (require_single_link and after_path.st_nlink != 1)
         or not _root_is_stable(checked_root)
         or not _safe_parent_chain(checked_root, candidate)
     ):
-        return None
+        return _Refusal.REFUSED
+    if require_single_link and (
+        _content_stamp(after_path) != _content_stamp(before) or after_path.st_ctime_ns != before.st_ctime_ns
+    ):
+        return _timestamp_drift_or_refused(before, after_path)
     return SecureLocalSnapshot(raw, identity[0], identity[1], len(raw))
+
+
+def _timestamp_drift_or_refused(earlier: Any, later: Any) -> _Refusal:
+    """Classify two rows whose timestamps differ: drift only if nothing else does.
+
+    Identity (device, inode, file type), size, link count and reparse state must
+    be equal and non-reparse; otherwise the difference is not timestamp-only.
+    """
+
+    if (
+        _identity(earlier) == _identity(later)
+        and earlier.st_size == later.st_size
+        and earlier.st_nlink == later.st_nlink
+        and not _is_reparse(earlier)
+        and not _is_reparse(later)
+    ):
+        return _Refusal.TIMESTAMP_DRIFT
+    return _Refusal.REFUSED
 
 
 def _content_stamp(value) -> tuple[int, int]:
