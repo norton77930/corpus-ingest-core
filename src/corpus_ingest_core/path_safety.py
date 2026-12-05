@@ -28,6 +28,10 @@ SAFE_FILENAME_PATTERN = re.compile(r"^[^<>:/\\|?*\x00-\x1f]+\.[A-Za-z0-9]{1,16}$
 # which deliberately preserves them; ASCII-only would drop legal CJK artifact paths.
 SAFE_PATH_COMPONENT_PATTERN = re.compile(r"^[A-Za-z0-9._一-鿿-]+$")
 
+# The podcast_id / path-segment slug rule: config profiles, storage paths, the
+# verified-report catalog and source revalidation all apply it with ``fullmatch``.
+SAFE_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
 _DRIVE_PREFIX_PATTERN = re.compile(r"^[A-Za-z]:[\\/]")
 _SEPARATOR_SPLIT_PATTERN = re.compile(r"[\\/]")
 

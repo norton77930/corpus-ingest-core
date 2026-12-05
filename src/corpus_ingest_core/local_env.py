@@ -54,6 +54,14 @@ def load_local_env(path: str | Path = DEFAULT_LOCAL_ENV_PATH, *, override: bool 
     )
 
 
+def load_local_env_unless_disabled(path: str | Path, *, disabled: bool) -> LocalEnvLoadResult:
+    """Load ``path`` via ``load_local_env``, or return the empty result when ``disabled`` (--no-env-file)."""
+
+    if disabled:
+        return empty_local_env_result(path)
+    return load_local_env(path)
+
+
 def local_env_metadata(result: LocalEnvLoadResult) -> dict[str, object]:
     """Return JSON-safe .env metadata without secret values."""
 

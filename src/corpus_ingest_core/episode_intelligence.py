@@ -5,7 +5,6 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from .canonical_transcript import resolve_canonical_transcript_asset_paths
 from .config import load_podcast_profile
 from .episode_claim import episode_writer_claimed
 from .errors import (
@@ -19,7 +18,7 @@ from .storage import (
     episode_intelligence_report_asset_paths,
     mention_asset_paths,
 )
-from .validator import validate_transcript
+from .validator import validate_transcript, validated_transcript_paths
 
 REPORT_MODE = "deterministic-episode-intelligence-v1"
 
@@ -45,7 +44,7 @@ def generate_episode_intelligence_report(
     validation = validate_transcript(podcast_id, episode_ref)
     _raise_for_invalid_transcript(validation.status, validation.problems, allow_partial)
 
-    transcript_paths = resolve_canonical_transcript_asset_paths(podcast_id, episode_ref)
+    transcript_paths = validated_transcript_paths(validation)
     if transcript_paths is None:
         raise TranscriptMissingError(f"Transcript JSON not found: {podcast_id}/{episode_ref}")
 

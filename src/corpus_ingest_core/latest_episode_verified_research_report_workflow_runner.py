@@ -53,7 +53,7 @@ from .secure_local_snapshot import secure_snapshot
 from .semantic_review_artifact import inspect_semantic_review
 from .semantic_summarizer import SEMANTIC_API_COST_ACK
 from .semantic_summary_identity import canonical_semantic_summary_path
-from .validator import validate_transcript
+from .validator import validate_transcript, validated_transcript_paths
 from .verified_research_lineage import (
     lineage_path,
     record_current_verified_research_lineage,
@@ -1085,7 +1085,7 @@ def _adopt_complete_bundle(
     if validation.status != "valid" or not validation.valid:
         return None
     try:
-        transcript_paths = resolve_canonical_transcript_asset_paths(podcast_id, episode_ref)
+        transcript_paths = validated_transcript_paths(validation)
         if transcript_paths is None or not all(
             path.is_file()
             for path in (

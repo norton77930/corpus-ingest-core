@@ -18,8 +18,7 @@ from corpus_ingest_core import (
 from corpus_ingest_core.llm_profiles import DEFAULT_LLM_PROFILES_CONFIG_PATH
 from corpus_ingest_core.local_env import (
     DEFAULT_LOCAL_ENV_PATH,
-    empty_local_env_result,
-    load_local_env,
+    load_local_env_unless_disabled,
     local_env_metadata,
 )
 from corpus_ingest_core.serialization import to_jsonable
@@ -57,7 +56,7 @@ def main() -> None:
         parser.error("Provide --podcast and --stock, or positional podcast_id stock_query.")
 
     try:
-        local_env_result = _load_local_env_from_args(args)
+        local_env_result = load_local_env_unless_disabled(args.env_file, disabled=args.no_env_file)
         provider, model, base_url, api_key_env = _resolve_llm_options(args)
     except PodcastIngestCoreError as exc:
         print(str(exc), file=sys.stderr)
@@ -125,12 +124,6 @@ def _resolve_llm_options(args: argparse.Namespace) -> tuple[str, str | None, str
     base_url = args.base_url or (profile.base_url if profile else None)
     api_key_env = args.api_key_env or (profile.api_key_env if profile else "API_KEY")
     return provider, model, base_url, api_key_env
-
-
-def _load_local_env_from_args(args: argparse.Namespace):
-    if args.no_env_file:
-        return empty_local_env_result(args.env_file)
-    return load_local_env(args.env_file)
 
 
 if __name__ == "__main__":

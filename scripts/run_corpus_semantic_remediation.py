@@ -17,8 +17,7 @@ from corpus_ingest_core.corpus_semantic_remediation_runner import result_to_dict
 from corpus_ingest_core.llm_profiles import DEFAULT_LLM_PROFILES_CONFIG_PATH
 from corpus_ingest_core.local_env import (
     DEFAULT_LOCAL_ENV_PATH,
-    empty_local_env_result,
-    load_local_env,
+    load_local_env_unless_disabled,
 )
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
 
@@ -134,10 +133,10 @@ def _resolve_llm_options(
     return provider, model, base_url, api_key_env
 
 
+# Kept as a one-line seam: tests/test_corpus_semantic_remediation_runner.py patches this name
+# to prove dry-run and ack-failure paths never touch the local env.
 def _load_local_env_from_args(args: argparse.Namespace):
-    if args.no_env_file:
-        return empty_local_env_result(args.env_file)
-    return load_local_env(args.env_file)
+    return load_local_env_unless_disabled(args.env_file, disabled=args.no_env_file)
 
 
 def _print_progress(event: str, **payload: object) -> None:
