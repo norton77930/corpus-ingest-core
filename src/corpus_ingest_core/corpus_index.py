@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import fnmatch
 import json
+import os
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -41,6 +44,9 @@ SUPPORTED_ARTIFACT_FAMILIES = (
 _AUDIO_SUFFIXES = {".mp3", ".m4a", ".wav", ".aac", ".flac"}
 _ARRAY_COUNTS_KEY = "__array_counts__"
 _SEMANTIC_SUMMARY_MAX_READ_BYTES = 2 * 1024 * 1024
+# JSON artifacts up to this size are parsed whole; larger ones keep the
+# streaming scanner so a huge transcript is never held in memory at once.
+_JSON_METADATA_FAST_PATH_MAX_BYTES = 4 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -59,15 +65,89 @@ def generate_corpus_index(podcast_id: str) -> CorpusIndexResult:
 def discover_local_episode_refs(podcast_id: str) -> list[str]:
     """Return sorted local episode refs for one podcast without writing an index."""
 
-    return _discover_episode_refs(podcast_id, storage.seeded_episode_refs(podcast_id))
+    return _discover_episode_refs(podcast_id, _BuildCache(storage.seeded_episode_refs(podcast_id)))
+
+
+class _BuildCache:
+    """Directory listings and JSON metadata read once within one index build.
+
+    One instance lives for one build only and is passed down explicitly, so
+    nothing outlives the build or leaks between podcasts.  Every per-episode
+    lookup filters a listing taken the first time its directory is needed.
+    """
+
+    def __init__(self, known_refs: frozenset[str]) -> None:
+        # Seeds are listed once per build; every artifact-name parse reuses this set.
+        self.known_refs = known_refs
+        self._files_by_ref: dict[Path, dict[str, list[Path]]] = {}
+        self._glob_listings: dict[Path, list[Path]] = {}
+        self._json_metadata: dict[Path, list[tuple[frozenset[str], frozenset[str], dict[str, Any]]]] = {}
+
+    def files_by_ref(self, directory: Path) -> dict[str, list[Path]]:
+        """Regular files of ``directory`` in sorted order, grouped by episode ref."""
+
+        grouped = self._files_by_ref.get(directory)
+        if grouped is None:
+            grouped = {}
+            if directory.exists():
+                for path in sorted(directory.iterdir()):
+                    if path.is_file():
+                        ref = _episode_ref_from_artifact_name(path, self.known_refs)
+                        grouped.setdefault(ref, []).append(path)
+            self._files_by_ref[directory] = grouped
+        return grouped
+
+    def glob(self, directory: Path, pattern: str) -> list[Path]:
+        """Return ``sorted(directory.glob(pattern))`` for a one-segment pattern."""
+
+        listing = self._glob_listings.get(directory)
+        if listing is None:
+            listing = self._glob_listings[directory] = sorted(directory.glob("*"))
+        matches = _glob_name_matcher(pattern)
+        return [path for path in listing if matches(path.name)]
+
+    def load_json_metadata(
+        self,
+        path: Path,
+        *,
+        fields: tuple[str, ...] = (),
+        array_count_fields: tuple[str, ...] = (),
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """``_load_json_metadata`` that reuses an earlier successful read of ``path``.
+
+        A successful read that captured every requested field and counted every
+        requested array answers a narrower request: the scanner skips a value
+        at least as leniently as it captures one, so the narrower read would
+        succeed with the same values.  Failed reads are never reused.
+        """
+
+        wanted_fields = frozenset(fields)
+        wanted_arrays = frozenset(array_count_fields)
+        for cached_fields, cached_arrays, cached in self._json_metadata.get(path, ()):
+            if wanted_fields <= cached_fields - cached_arrays and wanted_arrays <= cached_arrays:
+                projected = {key: value for key, value in cached.items() if key in wanted_fields}
+                projected[_ARRAY_COUNTS_KEY] = {
+                    key: count for key, count in cached[_ARRAY_COUNTS_KEY].items() if key in wanted_arrays
+                }
+                return projected, None
+        payload, error = _load_json_metadata(path, fields=fields, array_count_fields=array_count_fields)
+        if payload is not None:
+            self._json_metadata.setdefault(path, []).append((wanted_fields, wanted_arrays, payload))
+        return payload, error
+
+
+def _glob_name_matcher(pattern: str) -> Callable[[str], re.Match[str] | None]:
+    # Path.glob (3.11 and 3.12) matches one segment with fnmatch.translate,
+    # case-insensitively where the platform folds case (Windows).
+    flags = 0 if os.path.normcase("Aa") == "Aa" else re.IGNORECASE
+    return re.compile(fnmatch.translate(pattern), flags).match
 
 
 def _build_corpus_index_snapshot(podcast_id: str) -> _CorpusIndexSnapshot:
     paths = storage.corpus_index_asset_paths(podcast_id)
-    # Seeds are listed once per build; every artifact-name parse reuses this set.
-    known_refs = storage.seeded_episode_refs(podcast_id)
-    episode_refs = _discover_episode_refs(podcast_id, known_refs)
-    rows = [_build_episode_row(podcast_id, episode_ref, known_refs) for episode_ref in episode_refs]
+    cache = _BuildCache(storage.seeded_episode_refs(podcast_id))
+    episode_refs = _discover_episode_refs(podcast_id, cache)
+    rows = [_build_episode_row(podcast_id, episode_ref, cache) for episode_ref in episode_refs]
     family_counts = _artifact_family_counts(rows)
     warning_count = sum(len(row.warnings) for row in rows)
     payload = {
@@ -105,7 +185,7 @@ def _persist_corpus_index_snapshot(snapshot: _CorpusIndexSnapshot) -> CorpusInde
     return snapshot.result
 
 
-def _discover_episode_refs(podcast_id: str, known_refs: frozenset[str]) -> list[str]:
+def _discover_episode_refs(podcast_id: str, cache: _BuildCache) -> list[str]:
     refs: set[str] = set()
     for directory, predicate in (
         (storage.AUDIO_DIR / podcast_id, _is_audio_path),
@@ -120,23 +200,11 @@ def _discover_episode_refs(podcast_id: str, known_refs: frozenset[str]) -> list[
             lambda path: path.name.endswith(".episode-seed.json"),
         ),
     ):
-        refs.update(_episode_refs_from_directory(directory, predicate, known_refs))
+        refs.update(
+            ref for ref, paths in cache.files_by_ref(directory).items() if any(predicate(path) for path in paths)
+        )
     refs.update(_episode_refs_from_semantic_reviews(podcast_id))
     return sorted(refs)
-
-
-def _episode_refs_from_directory(
-    directory: Path,
-    predicate: Callable[[Path], bool],
-    known_refs: frozenset[str],
-) -> set[str]:
-    if not directory.exists():
-        return set()
-    refs: set[str] = set()
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and predicate(path):
-            refs.add(_episode_ref_from_artifact_name(path, known_refs))
-    return refs
 
 
 def _episode_refs_from_semantic_reviews(podcast_id: str) -> set[str]:
@@ -163,33 +231,37 @@ def _is_audio_path(path: Path) -> bool:
     return path.suffix.lower() in _AUDIO_SUFFIXES
 
 
-def _build_episode_row(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> CorpusEpisodeRow:
-    source_metadata = _source_metadata(podcast_id, episode_ref)
-    transcript = _transcript_status(podcast_id, episode_ref, known_refs)
+def _build_episode_row(podcast_id: str, episode_ref: str, cache: _BuildCache) -> CorpusEpisodeRow:
+    source_metadata = _source_metadata(podcast_id, episode_ref, cache)
+    transcript = _transcript_status(podcast_id, episode_ref, cache)
+    # Resolved once per episode; the summary, study-guide and workflow-derivation
+    # statuses all key on this one canonical identity.
     canonical_summary_path = canonical_semantic_summary_path(podcast_id, episode_ref)
     semantic_summary = _summary_status(
         podcast_id,
         episode_ref,
+        cache,
         semantic=True,
         canonical_path=canonical_summary_path,
     )
     semantic_summary_path = semantic_summary.get("path")
     artifact_status = {
-        "audio": _audio_status(podcast_id, episode_ref, known_refs),
+        "audio": _audio_status(podcast_id, episode_ref, cache),
         "transcript": transcript,
-        "extractive_summary": _summary_status(podcast_id, episode_ref, semantic=False),
+        "extractive_summary": _summary_status(podcast_id, episode_ref, cache, semantic=False),
         "semantic_summary": semantic_summary,
         "semantic_review": _semantic_review_status(
             podcast_id,
             episode_ref,
+            cache,
             semantic_summary_path=(Path(semantic_summary_path) if isinstance(semantic_summary_path, str) else None),
         ),
-        "mentions": _mentions_status(podcast_id, episode_ref, known_refs),
-        "episode_intelligence": _episode_intelligence_status(podcast_id, episode_ref, known_refs),
-        "industry_mapping": _industry_mapping_status(podcast_id, episode_ref, known_refs),
-        "external_boundary": _external_boundary_status(podcast_id, episode_ref, known_refs),
-        "study_guide": _study_guide_status(podcast_id, episode_ref),
-        "workflow_derivation": _workflow_derivation_status(podcast_id, episode_ref),
+        "mentions": _mentions_status(podcast_id, episode_ref, cache),
+        "episode_intelligence": _episode_intelligence_status(podcast_id, episode_ref, cache),
+        "industry_mapping": _industry_mapping_status(podcast_id, episode_ref, cache),
+        "external_boundary": _external_boundary_status(podcast_id, episode_ref, cache),
+        "study_guide": _study_guide_status(podcast_id, canonical_summary_path),
+        "workflow_derivation": _workflow_derivation_status(podcast_id, canonical_summary_path),
     }
     missing_artifacts = [
         family for family in SUPPORTED_ARTIFACT_FAMILIES if artifact_status[family]["status"] == "missing"
@@ -200,7 +272,7 @@ def _build_episode_row(podcast_id: str, episode_ref: str, known_refs: frozenset[
     return CorpusEpisodeRow(
         podcast_id=podcast_id,
         episode_ref=episode_ref,
-        title=_episode_title(episode_ref, artifact_status, source_metadata),
+        title=_episode_title(episode_ref, artifact_status, source_metadata, cache),
         artifact_status=artifact_status,
         missing_artifacts=missing_artifacts,
         warnings=warnings,
@@ -208,8 +280,8 @@ def _build_episode_row(podcast_id: str, episode_ref: str, known_refs: frozenset[
     )
 
 
-def _audio_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
-    candidates = _standard_candidates(storage.AUDIO_DIR / podcast_id, episode_ref, _is_audio_path, known_refs)
+def _audio_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
+    candidates = _standard_candidates(storage.AUDIO_DIR / podcast_id, episode_ref, _is_audio_path, cache)
     if not candidates:
         return _missing_status()
     selected = candidates[0]
@@ -225,11 +297,11 @@ def _audio_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str])
     }
 
 
-def _source_metadata(podcast_id: str, episode_ref: str) -> dict[str, dict[str, Any]]:
+def _source_metadata(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, dict[str, Any]]:
     seed_path = storage.corpus_episode_seed_asset_path(podcast_id, episode_ref)
     if not seed_path.exists():
         return {}
-    payload, unreadable_warning = _load_json_metadata(
+    payload, unreadable_warning = cache.load_json_metadata(
         seed_path,
         fields=(
             "title",
@@ -269,8 +341,8 @@ def _source_metadata(podcast_id: str, episode_ref: str) -> dict[str, dict[str, A
     }
 
 
-def _transcript_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
-    candidates = _standard_json_candidates(storage.TRANSCRIPTS_DIR / podcast_id, episode_ref, known_refs)
+def _transcript_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
+    candidates = _standard_json_candidates(storage.TRANSCRIPTS_DIR / podcast_id, episode_ref, cache)
     if not candidates:
         return {
             **_missing_status(),
@@ -288,7 +360,7 @@ def _transcript_status(podcast_id: str, episode_ref: str, known_refs: frozenset[
         "text": str(selected.with_suffix(".txt")),
         "srt": str(selected.with_suffix(".srt")),
     }
-    payload, unreadable_warning = _load_json_metadata(
+    payload, unreadable_warning = cache.load_json_metadata(
         selected,
         fields=("title", "segment_count", "last_segment_end_seconds", "completed"),
         array_count_fields=("segments",),
@@ -344,16 +416,17 @@ def _transcript_status(podcast_id: str, episode_ref: str, known_refs: frozenset[
 def _summary_status(
     podcast_id: str,
     episode_ref: str,
+    cache: _BuildCache,
     *,
     semantic: bool,
     canonical_path: Path | None = None,
 ) -> dict[str, Any]:
     summary_dir = storage.SUMMARIES_DIR / podcast_id
     if semantic:
-        candidates = sorted(summary_dir.glob(f"{episode_ref}__*.semantic.md"))
+        candidates = cache.glob(summary_dir, f"{episode_ref}__*.semantic.md")
     else:
         candidates = [
-            path for path in sorted(summary_dir.glob(f"{episode_ref}__*.md")) if not path.name.endswith(".semantic.md")
+            path for path in cache.glob(summary_dir, f"{episode_ref}__*.md") if not path.name.endswith(".semantic.md")
         ]
     if not candidates:
         missing = {**_missing_status(), "exists": False, "path": None}
@@ -414,8 +487,7 @@ def _semantic_summary_readability(path: Path) -> tuple[bool, str | None]:
     return True, None
 
 
-def _workflow_derivation_status(podcast_id: str, episode_ref: str) -> dict[str, Any]:
-    canonical = canonical_semantic_summary_path(podcast_id, episode_ref)
+def _workflow_derivation_status(podcast_id: str, canonical: Path | None) -> dict[str, Any]:
     if canonical is None:
         return {**_missing_status(), "exists": False, "path": None}
     stem = canonical.name.removesuffix(".semantic.md")
@@ -470,8 +542,7 @@ def _workflow_derivation_status(podcast_id: str, episode_ref: str) -> dict[str, 
     }
 
 
-def _study_guide_status(podcast_id: str, episode_ref: str) -> dict[str, Any]:
-    canonical = canonical_semantic_summary_path(podcast_id, episode_ref)
+def _study_guide_status(podcast_id: str, canonical: Path | None) -> dict[str, Any]:
     if canonical is None:
         return {**_missing_status(), "exists": False, "path": None}
     stem = canonical.name.removesuffix(".semantic.md")
@@ -528,12 +599,11 @@ def _study_guide_status(podcast_id: str, episode_ref: str) -> dict[str, Any]:
     }
 
 
-def _mentions_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
+def _mentions_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
     return _json_artifact_status(
+        cache=cache,
         family="mentions",
-        candidates=_standard_suffix_candidates(
-            storage.MENTIONS_DIR / podcast_id, episode_ref, ".mentions.json", known_refs
-        ),
+        candidates=_standard_suffix_candidates(storage.MENTIONS_DIR / podcast_id, episode_ref, ".mentions.json", cache),
         markdown_suffix=".mentions.md",
         metadata_fields=("title", "mention_count"),
         array_count_fields=("mentions",),
@@ -546,11 +616,12 @@ def _mentions_status(podcast_id: str, episode_ref: str, known_refs: frozenset[st
     )
 
 
-def _episode_intelligence_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
+def _episode_intelligence_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
     return _json_artifact_status(
+        cache=cache,
         family="episode_intelligence",
         candidates=_standard_suffix_candidates(
-            storage.REPORTS_DIR / podcast_id, episode_ref, ".intelligence.json", known_refs
+            storage.REPORTS_DIR / podcast_id, episode_ref, ".intelligence.json", cache
         ),
         markdown_suffix=".intelligence.md",
         status_key="report_status",
@@ -566,11 +637,12 @@ def _episode_intelligence_status(podcast_id: str, episode_ref: str, known_refs: 
     )
 
 
-def _industry_mapping_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
+def _industry_mapping_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
     return _json_artifact_status(
+        cache=cache,
         family="industry_mapping",
         candidates=_standard_suffix_candidates(
-            storage.MAPPINGS_DIR / podcast_id, episode_ref, ".industry-map.json", known_refs
+            storage.MAPPINGS_DIR / podcast_id, episode_ref, ".industry-map.json", cache
         ),
         markdown_suffix=".industry-map.md",
         status_key="mapping_status",
@@ -600,11 +672,12 @@ def _industry_mapping_status(podcast_id: str, episode_ref: str, known_refs: froz
     )
 
 
-def _external_boundary_status(podcast_id: str, episode_ref: str, known_refs: frozenset[str]) -> dict[str, Any]:
+def _external_boundary_status(podcast_id: str, episode_ref: str, cache: _BuildCache) -> dict[str, Any]:
     return _json_artifact_status(
+        cache=cache,
         family="external_boundary",
         candidates=_standard_suffix_candidates(
-            storage.EXTERNAL_DIR / podcast_id, episode_ref, ".external-boundary.json", known_refs
+            storage.EXTERNAL_DIR / podcast_id, episode_ref, ".external-boundary.json", cache
         ),
         markdown_suffix=".external-boundary.md",
         status_key="boundary_status",
@@ -627,6 +700,7 @@ def _external_boundary_status(podcast_id: str, episode_ref: str, known_refs: fro
 def _semantic_review_status(
     podcast_id: str,
     episode_ref: str,
+    cache: _BuildCache,
     *,
     semantic_summary_path: Path | None = None,
 ) -> dict[str, Any]:
@@ -659,7 +733,7 @@ def _semantic_review_status(
         review_status = inspection.review_status
         payload = inspection.review_payload
         inspection_path = inspection.review_path or selected
-    metadata, unreadable_warning = _load_json_metadata(
+    metadata, unreadable_warning = cache.load_json_metadata(
         inspection_path,
         fields=(
             "check_count",
@@ -690,6 +764,7 @@ def _semantic_review_status(
 
 def _json_artifact_status(
     *,
+    cache: _BuildCache,
     family: str,
     candidates: list[Path],
     markdown_suffix: str,
@@ -704,7 +779,7 @@ def _json_artifact_status(
     warnings = _duplicate_warnings(family, candidates, selected)
     markdown_path = _paired_markdown_path(selected, markdown_suffix)
     paths = {"json": str(selected), "markdown": str(markdown_path)}
-    payload, unreadable_warning = _load_json_metadata(
+    payload, unreadable_warning = cache.load_json_metadata(
         selected,
         fields=metadata_fields,
         array_count_fields=array_count_fields,
@@ -748,32 +823,26 @@ def _standard_candidates(
     directory: Path,
     episode_ref: str,
     predicate: Callable[[Path], bool],
-    known_refs: frozenset[str],
+    cache: _BuildCache,
 ) -> list[Path]:
-    if not directory.exists():
-        return []
-    return [
-        path
-        for path in sorted(directory.iterdir())
-        if path.is_file() and predicate(path) and _episode_ref_from_artifact_name(path, known_refs) == episode_ref
-    ]
+    return [path for path in cache.files_by_ref(directory).get(episode_ref, ()) if predicate(path)]
 
 
-def _standard_json_candidates(directory: Path, episode_ref: str, known_refs: frozenset[str]) -> list[Path]:
-    return _standard_candidates(directory, episode_ref, lambda path: path.suffix == ".json", known_refs)
+def _standard_json_candidates(directory: Path, episode_ref: str, cache: _BuildCache) -> list[Path]:
+    return _standard_candidates(directory, episode_ref, lambda path: path.suffix == ".json", cache)
 
 
 def _standard_suffix_candidates(
     directory: Path,
     episode_ref: str,
     suffix: str,
-    known_refs: frozenset[str],
+    cache: _BuildCache,
 ) -> list[Path]:
     return _standard_candidates(
         directory,
         episode_ref,
         lambda path: path.name.endswith(suffix),
-        known_refs,
+        cache,
     )
 
 
@@ -800,6 +869,9 @@ def _load_json_metadata(
     fields: tuple[str, ...] = (),
     array_count_fields: tuple[str, ...] = (),
 ) -> tuple[dict[str, Any] | None, str | None]:
+    parsed = _parse_small_json_metadata(path, fields=fields, array_count_fields=array_count_fields)
+    if parsed is not None:
+        return parsed, None
     try:
         payload = _JsonMetadataScanner(
             path,
@@ -809,6 +881,45 @@ def _load_json_metadata(
     except (OSError, ValueError) as exc:
         return None, f"unreadable JSON metadata: {path}: {exc}"
     return payload, None
+
+
+def _parse_small_json_metadata(
+    path: Path,
+    *,
+    fields: tuple[str, ...],
+    array_count_fields: tuple[str, ...],
+) -> dict[str, Any] | None:
+    """Return the scanner's result for a small, strictly valid JSON object.
+
+    The scanner accepts every document ``json.loads`` accepts and, for such a
+    document, captures each field with ``json.loads`` of its own text, counts
+    arrays element by element, and keeps the last of duplicate keys at the
+    position of the first.  So a strict parse of the whole document gives the
+    same result, much faster.  Anything else - a file over the size bound, a
+    read or decode failure, invalid or non-object JSON - returns ``None`` and
+    the streaming scanner decides, with its own error text and its bounded
+    memory for large files.
+    """
+
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(_JSON_METADATA_FAST_PATH_MAX_BYTES + 1)
+        if len(raw) > _JSON_METADATA_FAST_PATH_MAX_BYTES:
+            return None
+        document = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(document, dict):
+        return None
+    metadata: dict[str, Any] = {}
+    array_counts: dict[str, int] = {}
+    for key, value in document.items():
+        if key in array_count_fields:
+            array_counts[key] = len(value) if isinstance(value, list) else 0
+        elif key in fields:
+            metadata[key] = value
+    metadata[_ARRAY_COUNTS_KEY] = array_counts
+    return metadata
 
 
 def _transcript_output_problems(json_path: Path) -> list[str]:
@@ -826,6 +937,7 @@ def _episode_title(
     episode_ref: str,
     artifact_status: dict[str, dict[str, Any]],
     source_metadata: dict[str, dict[str, Any]],
+    cache: _BuildCache,
 ) -> str:
     for family in (
         "transcript",
@@ -837,7 +949,7 @@ def _episode_title(
         json_path = artifact_status[family].get("paths", {}).get("json")
         if not json_path:
             continue
-        payload, _ = _load_json_metadata(Path(json_path), fields=("title",))
+        payload, _ = cache.load_json_metadata(Path(json_path), fields=("title",))
         if payload is None:
             continue
         title = payload.get("title")
