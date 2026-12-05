@@ -17,6 +17,7 @@ from corpus_ingest_core.local_env import (
     load_local_env_unless_disabled,
     local_env_metadata,
 )
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
 
 
@@ -34,7 +35,7 @@ def main() -> None:
     parser.add_argument("--provider", default="openai-compatible")
     parser.add_argument("--model")
     parser.add_argument("--base-url")
-    parser.add_argument("--api-key-env", default="API_KEY")
+    parser.add_argument("--api-key-env", default=DEFAULT_API_KEY_ENV_NAME)
     parser.add_argument("--reasoning-effort")
     parser.add_argument("--read-timeout-seconds", type=int, default=120)
     parser.add_argument("--api-cost-ack", default="")

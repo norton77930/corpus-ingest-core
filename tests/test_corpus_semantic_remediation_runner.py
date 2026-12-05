@@ -215,7 +215,7 @@ def test_semantic_remediation_public_signature_and_exports():
     assert signature.parameters["provider"].default == "openai-compatible"
     assert signature.parameters["model"].default is None
     assert signature.parameters["base_url"].default is None
-    assert signature.parameters["api_key_env"].default == "OPENAI_API_KEY"
+    assert signature.parameters["api_key_env"].default == "API_KEY"
     assert signature.parameters["reasoning_effort"].default is None
     assert signature.parameters["read_timeout_seconds"].default == 120
     assert signature.parameters["chunk_seconds"].default == 600

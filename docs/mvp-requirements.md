@@ -44,7 +44,7 @@
 ## Phase 2A Semantic Summary 要求
 
 - 語意摘要模式固定為 `semantic-llm`。
-- 預設 provider 為 `openai-compatible`，API key 從環境變數讀取，預設 `OPENAI_API_KEY`。
+- 預設 provider 為 `openai-compatible`，API key 從環境變數讀取，預設 `API_KEY`（2026-12-05 起；先前為 `OPENAI_API_KEY`，現在需以 `--api-key-env` 明確指定）。
 - Model 不硬寫；優先使用 CLI `--model`，其次 `OPENAI_MODEL`，缺少時必須清楚報錯。
 - Base URL 優先使用 CLI `--base-url`，其次 `OPENAI_BASE_URL`，最後使用 OpenAI-compatible 預設 `/v1` endpoint。
 - Semantic summary 必須先執行 transcript validation，拒絕 missing、corrupt、incomplete outputs，partial 預設拒絕。

@@ -41,7 +41,7 @@ def test_cli_defaults_to_preview_forwards_only_bounded_inputs(monkeypatch, capsy
         "semantic_provider": "openai-compatible",
         "semantic_model": None,
         "semantic_base_url": None,
-        "semantic_api_key_env": "OPENAI_API_KEY",
+        "semantic_api_key_env": "API_KEY",
         "semantic_reasoning_effort": None,
         "semantic_read_timeout_seconds": 120,
         "semantic_chunk_seconds": 600,

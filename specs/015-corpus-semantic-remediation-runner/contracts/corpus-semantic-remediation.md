@@ -21,6 +21,8 @@ def run_corpus_semantic_remediation(
     ...
 ```
 
+> 2026-12-05: the API key environment variable default is now `API_KEY`; pass `api_key_env="OPENAI_API_KEY"` explicitly to keep the old variable (see CHANGELOG).
+
 The function is exported from `corpus_ingest_core`. Existing public signatures and result schemas remain unchanged.
 
 ## Validation Contract

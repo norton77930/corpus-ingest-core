@@ -146,6 +146,8 @@ def create_provider(
 ) -> SemanticSummaryProvider: ...
 ```
 
+> 2026-12-05: the `api_key_env` default is now `API_KEY`; pass `api_key_env="OPENAI_API_KEY"` explicitly to keep the old variable (see CHANGELOG).
+
 Keyword-only with a default, appended last. `require_exact_api_cost_ack` stays
 the first statement in the body — the profile is resolved **after** the ack
 check, so an unknown profile name can never precede, mask, or substitute for an

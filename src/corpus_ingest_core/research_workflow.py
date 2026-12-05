@@ -23,6 +23,7 @@ from .external_data_verification import (
 )
 from .generation_proof import notify_child_artifact_committed
 from .industry_mapping import generate_industry_chain_mapping
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .models import ResearchWorkflowResult, ResearchWorkflowStep
 from .semantic_summarizer import SEMANTIC_API_COST_ACK, semantic_summarize_episode
 from .stock_lens import generate_stock_lens_report
@@ -60,13 +61,13 @@ def run_research_workflow(
     semantic_provider: str = "openai-compatible",
     semantic_model: str | None = None,
     semantic_base_url: str | None = None,
-    semantic_api_key_env: str = "OPENAI_API_KEY",
+    semantic_api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     semantic_chunk_seconds: int = 600,
     semantic_max_segments_per_chunk: int = 120,
     synthesis_provider: str = "openai-compatible",
     synthesis_model: str | None = None,
     synthesis_base_url: str | None = None,
-    synthesis_api_key_env: str = "OPENAI_API_KEY",
+    synthesis_api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     synthesis_max_prompt_chars: int = 24000,
     synthesis_semantic_context_max_chars: int = 12000,
     external_data_provider: str = SUPPORTED_EXTERNAL_DATA_PROVIDER,

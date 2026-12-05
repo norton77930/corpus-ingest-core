@@ -14,6 +14,7 @@ from corpus_ingest_core.local_env import (
     load_local_env_unless_disabled,
     local_env_metadata,
 )
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 
 
 def main() -> None:
@@ -34,13 +35,13 @@ def main() -> None:
     parser.add_argument("--semantic-provider", default="openai-compatible")
     parser.add_argument("--semantic-model")
     parser.add_argument("--semantic-base-url")
-    parser.add_argument("--semantic-api-key-env", default="API_KEY")
+    parser.add_argument("--semantic-api-key-env", default=DEFAULT_API_KEY_ENV_NAME)
     parser.add_argument("--semantic-chunk-seconds", type=int, default=600)
     parser.add_argument("--semantic-max-segments-per-chunk", type=int, default=120)
     parser.add_argument("--synthesis-provider", default="openai-compatible")
     parser.add_argument("--synthesis-model")
     parser.add_argument("--synthesis-base-url")
-    parser.add_argument("--synthesis-api-key-env", default="API_KEY")
+    parser.add_argument("--synthesis-api-key-env", default=DEFAULT_API_KEY_ENV_NAME)
     parser.add_argument("--synthesis-max-prompt-chars", type=int, default=24000)
     parser.add_argument("--synthesis-semantic-context-max-chars", type=int, default=12000)
     parser.add_argument("--env-file", default=str(DEFAULT_LOCAL_ENV_PATH))

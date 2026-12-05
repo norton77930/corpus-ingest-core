@@ -631,7 +631,7 @@ def test_semantic_summarize_episode_dry_run_does_not_call_core(monkeypatch):
         fake_semantic_summarize_episode,
     )
     monkeypatch.setattr(mcp_server.validator, "validate_transcript", fake_validate_transcript)
-    monkeypatch.setenv("OPENAI_API_KEY", "secret-test-key")
+    monkeypatch.setenv("API_KEY", "secret-test-key")
 
     response = mcp_server.semantic_summarize_episode(
         podcast_id="gooaye",
@@ -1318,7 +1318,7 @@ def test_run_research_workflow_mcp_dry_run_returns_plan_without_leaks(monkeypatc
         "run_research_workflow",
         fake_run_research_workflow,
     )
-    monkeypatch.setenv("OPENAI_API_KEY", "secret-test-key")
+    monkeypatch.setenv("API_KEY", "secret-test-key")
 
     response = mcp_server.run_research_workflow(
         podcast_id="gooaye",

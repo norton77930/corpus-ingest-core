@@ -15,10 +15,11 @@ from .errors import (
 )
 from .llm_provider import SemanticSummaryProvider, create_provider
 from .local_env_names import (
-    STOCK_LENS_SYNTHESIS_DEBUG_OUTPUT_PATH_ENV as DEBUG_OUTPUT_PATH_ENV,
+    DEFAULT_API_KEY_ENV_NAME,
+    read_env,
 )
 from .local_env_names import (
-    read_env,
+    STOCK_LENS_SYNTHESIS_DEBUG_OUTPUT_PATH_ENV as DEBUG_OUTPUT_PATH_ENV,
 )
 from .models import StockLensSynthesisResult
 from .path_rename_retry import replace_with_retry
@@ -99,7 +100,7 @@ def generate_stock_lens_synthesis_report(
     provider: str = "openai-compatible",
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = "OPENAI_API_KEY",
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     max_prompt_chars: int = 24000,
     include_semantic_context: bool = False,
     semantic_context_max_chars: int = 12000,

@@ -17,6 +17,7 @@ from .episode_claim import (
 )
 from .errors import CorpusSemanticRemediationRunnerFailedError
 from .generation_proof import notify_child_artifact_committed
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .models import (
     CorpusSemanticRemediationRunCounts,
     CorpusSemanticRemediationRunFilter,
@@ -99,7 +100,7 @@ def run_corpus_semantic_remediation(
     provider: str = "openai-compatible",
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = "OPENAI_API_KEY",
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     reasoning_effort: str | None = None,
     read_timeout_seconds: int = 120,
     chunk_seconds: int = 600,
