@@ -14,7 +14,10 @@ from typing import Any
 _MAX_DIRECTORY_ENTRIES = 4_096
 # An antivirus scanner or indexer may move a freshly written file's timestamps
 # shortly after its writer closed it, so a timestamp-only refusal is retried.
-# Bounded (and never time-based) so that a file that keeps changing is refused.
+# Bounded (and never time-based) so that a file whose timestamps keep moving is
+# refused.  Bytes read by an attempt that drifted after its read must equal the
+# bytes of every later read, so a file seen to change between attempts is
+# refused at once.
 _SNAPSHOT_ATTEMPTS = 3
 
 
@@ -54,8 +57,13 @@ def secure_snapshot(
 
     A returned snapshot always comes from one complete attempt in which every
     check passed.  With ``require_single_link`` an attempt refused only because
-    a timestamp moved on an otherwise unchanged file is repeated from scratch,
-    at most ``_SNAPSHOT_ATTEMPTS`` times in total; any other refusal is final.
+    two of its stat rows differ in timestamps alone (same identity, size and
+    link count, no reparse point) is repeated from scratch, at most
+    ``_SNAPSHOT_ATTEMPTS`` times in total; any other refusal is final.  When
+    such an attempt had already read the bytes, they become a reference used
+    only for comparison: a later attempt that reads different bytes ends the
+    call with ``None`` at once.  A change that leaves both the compared stat
+    rows and the read bytes equal is not detected.
     """
 
     if (
@@ -72,32 +80,55 @@ def secure_snapshot(
     if candidate is None:
         return None
     attempts = _SNAPSHOT_ATTEMPTS if require_single_link else 1
+    reference: bytes | None = None
     for _ in range(attempts):
         outcome = _snapshot_attempt(
             checked_root, candidate, max_bytes=max_bytes, require_single_link=require_single_link
         )
-        if isinstance(outcome, SecureLocalSnapshot):
-            return outcome
-        if outcome is not _Refusal.TIMESTAMP_DRIFT:
+        if isinstance(outcome, (SecureLocalSnapshot, _ReadDrift)):
+            # Any attempt that read bytes is held to the reference first, so a
+            # mismatch can lead neither to a snapshot nor to another attempt.
+            if reference is not None and outcome.raw != reference:
+                return None
+            if isinstance(outcome, SecureLocalSnapshot):
+                return outcome
+            reference = outcome.raw
+        elif outcome is not _Refusal.TIMESTAMP_DRIFT:
             return None
     return None
 
 
 class _Refusal(Enum):
-    """Why one snapshot attempt failed; only TIMESTAMP_DRIFT permits another."""
+    """Why one snapshot attempt failed without carrying any bytes.
+
+    REFUSED is final.  TIMESTAMP_DRIFT, seen only before the read, permits
+    another attempt; drift seen after the read is ``_ReadDrift`` instead.
+    """
 
     REFUSED = "refused"
     TIMESTAMP_DRIFT = "timestamp_drift"
 
 
+@dataclass(frozen=True)
+class _ReadDrift:
+    """Timestamp-only drift seen after the read; permits another attempt.
+
+    ``raw`` is kept only as the reference that later reads must equal; it is
+    never returned to a caller.
+    """
+
+    raw: bytes
+
+
 def _snapshot_attempt(
     checked_root: _Root, candidate: Path, *, max_bytes: int, require_single_link: bool
-) -> SecureLocalSnapshot | _Refusal:
+) -> SecureLocalSnapshot | _ReadDrift | _Refusal:
     """Run the complete single-attempt proof with fresh stats, handle and read.
 
     Every timestamp comparison runs only after all other checks of its two rows
-    have passed, and its mismatch is classified by ``_timestamp_drift_or_refused``.
-    Every other failure is ``_Refusal.REFUSED``.
+    have passed, and its mismatch is classified by ``_timestamp_drift_or_refused``
+    (before the read) or ``_read_drift_or_refused`` (after it).  Every other
+    failure is ``_Refusal.REFUSED``.
     """
 
     if not _safe_parent_chain(checked_root, candidate):
@@ -155,7 +186,7 @@ def _snapshot_attempt(
         if require_single_link and (
             _content_stamp(after_handle) != _content_stamp(opened) or after_handle.st_ctime_ns != opened.st_ctime_ns
         ):
-            return _timestamp_drift_or_refused(opened, after_handle)
+            return _read_drift_or_refused(opened, after_handle, raw)
     except OSError:
         return _Refusal.REFUSED
     finally:
@@ -180,7 +211,7 @@ def _snapshot_attempt(
     if require_single_link and (
         _content_stamp(after_path) != _content_stamp(before) or after_path.st_ctime_ns != before.st_ctime_ns
     ):
-        return _timestamp_drift_or_refused(before, after_path)
+        return _read_drift_or_refused(before, after_path, raw)
     return SecureLocalSnapshot(raw, identity[0], identity[1], len(raw))
 
 
@@ -199,6 +230,14 @@ def _timestamp_drift_or_refused(earlier: Any, later: Any) -> _Refusal:
         and not _is_reparse(later)
     ):
         return _Refusal.TIMESTAMP_DRIFT
+    return _Refusal.REFUSED
+
+
+def _read_drift_or_refused(earlier: Any, later: Any, raw: bytes) -> _ReadDrift | _Refusal:
+    """Classify a timestamp mismatch seen after the read, keeping the bytes read."""
+
+    if _timestamp_drift_or_refused(earlier, later) is _Refusal.TIMESTAMP_DRIFT:
+        return _ReadDrift(raw)
     return _Refusal.REFUSED
 
 

@@ -503,3 +503,123 @@ def test_secure_snapshot_without_single_link_makes_one_attempt_on_identity_race(
 
     assert snapshots.secure_snapshot(root, expected, max_bytes=1024, require_single_link=False) is None
     assert counters["opens"] == 1
+
+
+_PINNED_NS = 1_700_000_000_000_000_000
+_REWRITTEN = b'{"drift": "only the bytes moved"}'
+
+
+def _pinned_row(value, shift: int) -> SimpleNamespace:
+    """Replace both timestamps so the real clock never decides an outcome."""
+    return _stat_row(value, st_mtime_ns=_PINNED_NS + shift, st_ctime_ns=_PINNED_NS + shift)
+
+
+def _rewrite_after_first_read(monkeypatch: pytest.MonkeyPatch, candidate: Path) -> list[bytes]:
+    """Rewrite the candidate in place, same size, right after its first read.
+
+    Returns the list of byte strings each read produced, in order.
+    """
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    original = snapshots._read_descriptor_once
+    reads: list[bytes] = []
+
+    def rewriting(descriptor: int, expected_size: int) -> bytes:
+        raw = original(descriptor, expected_size)
+        reads.append(raw)
+        if len(reads) == 1:
+            candidate.write_bytes(_REWRITTEN)
+        return raw
+
+    monkeypatch.setattr(snapshots, "_read_descriptor_once", rewriting)
+    return reads
+
+
+def test_secure_snapshot_refuses_bytes_that_change_after_handle_drift(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Bytes read before a post-read handle drift anchor every later attempt."""
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    root, expected = _snapshot_fixture(tmp_path)
+    assert len(_REWRITTEN) == len(expected.read_bytes())
+
+    # The rewrite lands during the first read: the after-read handle row of the
+    # first attempt and every row after it carry the moved timestamps, so the
+    # second attempt's own rows are all equal to each other.
+    def adjust(kind: str, call: int, value):
+        return _pinned_row(value, _DRIFT_NS if counters["handle"] >= 2 else 0)
+
+    counters = _script_candidate_stats(monkeypatch, expected, adjust)
+    reads = _rewrite_after_first_read(monkeypatch, expected)
+
+    assert snapshots.secure_snapshot(root, expected, max_bytes=1024, require_single_link=True) is None
+    assert counters["opens"] == 2
+    assert reads == [b'{"drift": "only the clock moved"}', _REWRITTEN]
+
+
+def test_secure_snapshot_refuses_bytes_that_change_after_path_drift(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A drift first seen by the after-read path row also anchors the bytes."""
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    root, expected = _snapshot_fixture(tmp_path)
+
+    # Only the third path row of the first attempt (after_path) and every row
+    # after it carry the moved timestamps; both handle rows of attempt 1 agree.
+    def adjust(kind: str, call: int, value):
+        return _pinned_row(value, _DRIFT_NS if counters["path"] >= 3 else 0)
+
+    counters = _script_candidate_stats(monkeypatch, expected, adjust)
+    reads = _rewrite_after_first_read(monkeypatch, expected)
+
+    assert snapshots.secure_snapshot(root, expected, max_bytes=1024, require_single_link=True) is None
+    assert counters["opens"] == 2
+    assert reads == [b'{"drift": "only the clock moved"}', _REWRITTEN]
+
+
+def test_secure_snapshot_refuses_changed_bytes_at_once_while_drift_continues(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A byte mismatch ends the loop even when the attempt drifted again."""
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    root, expected = _snapshot_fixture(tmp_path)
+
+    # Every after-read handle row moves the timestamps once more, so each
+    # attempt ends in a post-read drift; the bound alone would allow a third.
+    def adjust(kind: str, call: int, value):
+        return _pinned_row(value, (counters["handle"] // 2) * _DRIFT_NS)
+
+    counters = _script_candidate_stats(monkeypatch, expected, adjust)
+    reads = _rewrite_after_first_read(monkeypatch, expected)
+
+    assert snapshots.secure_snapshot(root, expected, max_bytes=1024, require_single_link=True) is None
+    assert counters["opens"] == 2
+    assert len(reads) == 2
+
+
+def test_secure_snapshot_pre_read_drift_carries_no_byte_reference(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A drift seen before the read compares no bytes: the next attempt decides."""
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    root, expected = _snapshot_fixture(tmp_path)
+
+    # The file is rewritten just before the first attempt's before_read row,
+    # which (like every row after it) carries the moved timestamps.
+    def adjust(kind: str, call: int, value):
+        if kind == "path" and call == 2:
+            expected.write_bytes(_REWRITTEN)
+        return _pinned_row(value, _DRIFT_NS if counters["path"] >= 2 else 0)
+
+    counters = _script_candidate_stats(monkeypatch, expected, adjust)
+
+    snapshot = snapshots.secure_snapshot(root, expected, max_bytes=1024, require_single_link=True)
+
+    assert snapshot is not None
+    assert counters["opens"] == 2
+    assert snapshot.raw == _REWRITTEN
+    assert snapshot.size_bytes == len(_REWRITTEN)
