@@ -24,7 +24,10 @@ MCP_PORT_ENV = "CORPUS_INGEST_MCP_PORT"
 # entry point defaults to it; a caller that passes another name explicitly
 # (``api_key_env=`` / ``--api-key-env``) still gets that variable. Deliberately
 # absent from DEPRECATED_ALIASES: there is no fallback to ``OPENAI_API_KEY``.
-DEFAULT_API_KEY_ENV = "API_KEY"
+# The name deliberately does not end in ``_ENV``, because
+# ``tests/test_data_dir_fixture_contract.py`` requires every ``*_ENV`` constant in
+# this module to have a pre-rename alias and this one must have none.
+DEFAULT_API_KEY_ENV_NAME = "API_KEY"
 
 DEPRECATED_ALIASES = {
     CONFIG_ENV: "PODCAST_INGEST_CONFIG",

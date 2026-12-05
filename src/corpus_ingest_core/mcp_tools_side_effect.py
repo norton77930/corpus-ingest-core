@@ -25,7 +25,7 @@ from . import (
     validator,
 )
 from .errors import PodcastIngestCoreError
-from .local_env_names import DEFAULT_API_KEY_ENV
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .mcp_runtime import (
     SEMANTIC_API_COST_ACK,
     mcp,
@@ -241,7 +241,7 @@ def semantic_summarize_episode(
     provider: str = "openai-compatible",
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = DEFAULT_API_KEY_ENV,
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     force: bool = False,
     chunk_seconds: int = 600,
     max_segments_per_chunk: int = 120,
@@ -337,13 +337,13 @@ def run_research_workflow(
     semantic_provider: str = "openai-compatible",
     semantic_model: str | None = None,
     semantic_base_url: str | None = None,
-    semantic_api_key_env: str = DEFAULT_API_KEY_ENV,
+    semantic_api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     semantic_chunk_seconds: int = 600,
     semantic_max_segments_per_chunk: int = 120,
     synthesis_provider: str = "openai-compatible",
     synthesis_model: str | None = None,
     synthesis_base_url: str | None = None,
-    synthesis_api_key_env: str = DEFAULT_API_KEY_ENV,
+    synthesis_api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     synthesis_max_prompt_chars: int = 24000,
     max_evidence_per_mention: int = 5,
     report_window_seconds: int = 300,

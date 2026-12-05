@@ -51,16 +51,16 @@ def _string_literal_offenders(value: str, *, allowed: set[Path]) -> list[str]:
 
 
 def test_default_api_key_env_constant_is_api_key():
-    from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV
+    from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 
-    assert DEFAULT_API_KEY_ENV == NEW_DEFAULT
+    assert DEFAULT_API_KEY_ENV_NAME == NEW_DEFAULT
 
 
 def test_no_openai_api_key_literal_in_src_or_scripts():
     offenders = _string_literal_offenders(OLD_DEFAULT, allowed=set())
 
     assert not offenders, (
-        f"{OLD_DEFAULT!r} must not be a default; use local_env_names.DEFAULT_API_KEY_ENV "
+        f"{OLD_DEFAULT!r} must not be a default; use local_env_names.DEFAULT_API_KEY_ENV_NAME "
         f"and let callers pass {OLD_DEFAULT!r} explicitly: {offenders}"
     )
 
@@ -68,7 +68,7 @@ def test_no_openai_api_key_literal_in_src_or_scripts():
 def test_api_key_default_literal_lives_only_in_the_constant_module():
     offenders = _string_literal_offenders(NEW_DEFAULT, allowed={CONSTANT_MODULE})
 
-    assert not offenders, f"refer to local_env_names.DEFAULT_API_KEY_ENV instead of {NEW_DEFAULT!r}: {offenders}"
+    assert not offenders, f"refer to local_env_names.DEFAULT_API_KEY_ENV_NAME instead of {NEW_DEFAULT!r}: {offenders}"
 
 
 @pytest.fixture

@@ -23,7 +23,7 @@ from .canonical_transcript import CanonicalTranscriptResolutionError, resolve_ca
 from .config import load_podcast_profile
 from .errors import PodcastIngestCoreError, WorkflowDerivationError, WorkflowDerivationStateError
 from .llm_provider import create_provider, require_exact_api_cost_ack
-from .local_env_names import DEFAULT_API_KEY_ENV
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .models import WorkflowDerivationResult
 from .path_rename_retry import rename_with_retry
 from .report_safety import matched_investment_advice_guard
@@ -63,7 +63,7 @@ def run_workflow_derivation(
     provider: str = "openai-compatible",
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = DEFAULT_API_KEY_ENV,
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     reasoning_effort: str | None = None,
     read_timeout_seconds: int = 120,
 ) -> WorkflowDerivationResult:

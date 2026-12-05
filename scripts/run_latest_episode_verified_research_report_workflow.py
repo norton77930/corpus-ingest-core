@@ -18,7 +18,7 @@ from corpus_ingest_core import (
 from corpus_ingest_core import (
     latest_episode_verified_research_report_workflow_result_to_dict as result_to_dict,
 )
-from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
 
 
@@ -51,7 +51,7 @@ def _loopback_semantic_routing(value: str | None) -> tuple[str | None, str]:
     """Route a local CLI proxy only through its dedicated credential name."""
 
     if value is None:
-        return None, DEFAULT_API_KEY_ENV
+        return None, DEFAULT_API_KEY_ENV_NAME
     if not isinstance(value, str) or not value:
         raise ValueError("semantic base URL")
     try:

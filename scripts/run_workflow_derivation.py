@@ -13,7 +13,7 @@ from corpus_ingest_core import (
     workflow_derivation_result_to_dict,
 )
 from corpus_ingest_core.local_env import load_local_env
-from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--provider")
     parser.add_argument("--model")
     parser.add_argument("--base-url")
-    parser.add_argument("--api-key-env", default=DEFAULT_API_KEY_ENV)
+    parser.add_argument("--api-key-env", default=DEFAULT_API_KEY_ENV_NAME)
     parser.add_argument("--reasoning-effort")
     parser.add_argument("--read-timeout-seconds", type=int, default=120)
     return parser
