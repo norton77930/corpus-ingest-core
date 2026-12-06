@@ -5,7 +5,8 @@ Run on 2026-12-05 and 2026-12-06 under [`PREREGISTRATION.md`](PREREGISTRATION.md
 
 ## Result
 
-Neither text set earned its place. Both were deleted.
+Neither text set earned its place under the pre-registered rule. Both were deleted in `e25951a`, and most of
+that deletion was then reverted: see [Correction](#correction-2026-12-06-the-deletion-was-narrowed).
 
 | Condition | Text in the tree | T1 median | T2 median | Score |
 |---|---|---|---|---|
@@ -92,7 +93,34 @@ injects into the system prompt.
 
 Eight rules that were prose only became `tests/test_guard_*.py` before the eval (`469bb17`).
 
-## What was deleted
+## Correction (2026-12-06): the deletion was narrowed
+
+The rule measures one thing: whether text helps a coding agent finish a well-specified task. `e25951a` applied
+its verdict to documents whose purpose is something else, and it judged whole sets rather than single
+documents. On review with the owner, that was not a sound basis for deleting them:
+
+- `specs/`, the ADRs, `docs/architecture.md`, `docs/roadmap.md` and `docs/mvp-requirements.md` are records for
+  people. The eval did not measure that use.
+- "No run followed the Spec Kit flow" is not evidence about the flow: a single headless task would not run it.
+  Whether to keep using Spec Kit is the owner's workflow decision.
+- The per-claim classification the task asked for was skipped for both sets in favour of deleting them whole.
+
+What stands after the correction:
+
+| Item | State |
+|---|---|
+| `AGENTS.md` at 381 bytes | kept: it is loaded into every context, which is what the eval measured |
+| `tests/test_guard_*.py` (9 files) | kept |
+| `specs/` (483 files) | restored, frozen as a record ([ADR-0007](../../docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md)) |
+| `docs/architecture.md`, the ADRs, `docs/roadmap.md`, `docs/mvp-requirements.md` | restored |
+| `docs/agent-handoff.md`, `docs/verification-matrix.md`, `docs/ai-development-framework.md`, the closeout document, `.specify/memory/constitution.md` | restored; a per-claim classification decides later |
+| `.specify/` templates and scripts, `.agents/skills/speckit-*` | still deleted: the owner chose to stop using Spec Kit (ADR-0007) |
+| `.agents/skills/README.md` | still deleted, pending the same classification |
+| Tests that only assert a document contains a string | still deleted; `tests/test_docs_registry_count_consistency.py`, which checks documents against the live registry, is back at its original scope |
+
+The table below is what `e25951a` deleted, kept for the record.
+
+## What was deleted in `e25951a`
 
 | Set | Paths | Files | Bytes |
 |---|---|---|---|

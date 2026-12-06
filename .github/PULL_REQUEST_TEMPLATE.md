@@ -19,7 +19,8 @@ python -m compileall src scripts
 
 - [ ] `python -m pytest` is **fully green**. There is no `--ignore` list and no
       expected-failure set; if something is red, say which and why.
-- [ ] I ran the targeted guard tests for this change type.
+- [ ] I ran the targeted guard tests for this change type. See
+      [`docs/verification-matrix.md`](../blob/main/docs/verification-matrix.md).
 - [ ] If this adds an MCP tool: it is appended **last**, Tools 1-N keep their
       slots, and `tests/test_mcp_tool_registry_contract.py` was updated
       deliberately.

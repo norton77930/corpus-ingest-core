@@ -1,8 +1,8 @@
 # Source preparation operator recovery
 
-Operator procedure from SPEC061.
+Operator procedure from [SPEC061](../specs/061-source-preparation-operator-recovery/spec.md). The exact interface is in its [contract](../specs/061-source-preparation-operator-recovery/contracts/operator.md).
 
-SPEC062 adds the `unblock` subcommand for a source whose last job failed.
+[SPEC062](../specs/062-source-preparation-operator-unblock/spec.md) adds the `unblock` subcommand for a source whose last job failed. Its interface is in its [contract](../specs/062-source-preparation-operator-unblock/contracts/operator.md).
 
 Run every command in a terminal on the machine that owns the data directory, from the repository root, with the same data directory (`CORPUS_INGEST_DATA_DIR`) the MCP host uses. One operator acts at a time.
 

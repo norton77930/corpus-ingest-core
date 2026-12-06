@@ -4,7 +4,7 @@ This repository is licensed under the MIT License (see [LICENSE](LICENSE)), and
 that copyright covers the first-party work only.
 
 **No third-party source is vendored on `main`.** Everything under `src/`,
-`tests/`, and `scripts/` on this branch is first-party work. The
+`tests/`, `scripts/`, and `specs/` on this branch is first-party work. The
 project's runtime dependencies are declared in `pyproject.toml` and installed
 from PyPI; they are not redistributed here.
 

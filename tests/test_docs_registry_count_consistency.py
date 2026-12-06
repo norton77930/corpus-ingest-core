@@ -1,10 +1,12 @@
 """Registry-derived tool-count consistency across governed docs.
 
-Every explicit tool-count claim ("exact(ly) N tools" / "恰(好) N 個") in the
-governed docs must either match the live registry count or carry a historical
-marker. This is the drift defense the per-doc literal pins could not provide:
-the moment the registry changes, any unmarked stale claim fails here with its
-file:line, instead of surviving as a frozen wrong number.
+specs/025-core-consolidation FR-007: every explicit tool-count claim
+("exact(ly) N tools" / "恰(好) N 個") in the governed docs must either match
+the live registry count or carry a historical marker; files named *closeout*
+are historical records and exempt as a whole. This is the drift defense the
+per-doc literal pins could not provide: the moment the registry changes, any
+unmarked stale claim fails here with its file:line, instead of surviving as
+a frozen wrong number.
 """
 
 from __future__ import annotations
@@ -65,6 +67,7 @@ def _governed_files() -> list[Path]:
     files = [
         ROOT / "README.md",
         ROOT / "README.zh-TW.md",
+        ROOT / "specs" / "README.md",
     ]
     files.extend(sorted((ROOT / "docs").rglob("*.md")))
     return files
@@ -80,6 +83,8 @@ def test_every_tool_count_claim_is_current_or_marked_historical():
     expected = _live_tool_count()
     problems = []
     for path in _governed_files():
+        if "closeout" in path.name:
+            continue
         text = path.read_text(encoding="utf-8")
         for line_number, line in enumerate(text.splitlines(), start=1):
             lowered = line.casefold()

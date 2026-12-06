@@ -216,14 +216,22 @@ python scripts/run_mcp_server.py
 
 - [`examples/`](examples/) — agent 設定、可試的 prompt,以及不需轉錄的合成 sample corpus
 - [`docs/api.md`](docs/api.md) — 完整函式參考、輸出路徑、CLI 參考與 MCP tool registry
+- [`docs/architecture.md`](docs/architecture.md) — 架構細節
 - [`docs/install-and-porting.md`](docs/install-and-porting.md) — 乾淨安裝與移機
 - [`docs/mcp-usage.md`](docs/mcp-usage.md)、
   [`docs/claude-mcp-setup.md`](docs/claude-mcp-setup.md)、
   [`docs/codex-mcp-setup.md`](docs/codex-mcp-setup.md)、
   [`docs/mcp-troubleshooting.md`](docs/mcp-troubleshooting.md) — 接上 agent
+- [`docs/agent-handoff.md`](docs/agent-handoff.md) — 專案狀態、spec 歷史、blockers,
+  以及接手開發(不論是人或 agent)的入口,包含從根目錄移入的
+  [2026-08-19 session handoff](docs/agent-handoff.md#handoff--corpus-ingest-core-2026-08-19)
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — 環境設定、如何驗證一個變更、
   不可跨越的產品邊界,以及被雜湊釘選、不可編輯的檔案
 - [`SECURITY.md`](SECURITY.md) — 私下通報漏洞
+- [`docs/ai-development-framework.md`](docs/ai-development-framework.md)、
+  [`docs/verification-matrix.md`](docs/verification-matrix.md)、
+  [`docs/architecture-decision-records/README.md`](docs/architecture-decision-records/README.md)、
+  [`AGENTS.md`](AGENTS.md) — 變更分類、guard test 對照表與決策記錄
 
 評測套件,用來確認 agent 在宣告的邊界內使用工具:
 [`docs/mcp-tool-use-eval.md`](docs/mcp-tool-use-eval.md)、
@@ -258,12 +266,12 @@ MIT — 見 [LICENSE](LICENSE)。`main` 上沒有 vendored 任何第三方原始
 MIT 授權的快照仍保留在封存 tag 中,說明見
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
-Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged.
+Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged. See SPEC049.
 
-Tool30 `inspect_learning_bundle_recovery(podcast_id, episode_ref)` provides offline, read-only recovery diagnosis for five fixed bundle locations and both lineage records. Recovery entries and uncertain publication require manual review; no cleanup, repair, latest-winner or source-freshness claim. Tools1-29 and Skills retain their behavior. See docs/api.md.
+Tool30 `inspect_learning_bundle_recovery(podcast_id, episode_ref)` provides offline, read-only recovery diagnosis for five fixed bundle locations and both lineage records. Recovery entries and uncertain publication require manual review; no cleanup, repair, latest-winner or source-freshness claim. Tools1-29 and Skills retain their behavior. See SPEC050 and docs/api.md.
 
-Tool31 `inspect_learning_workflow_status(podcast_id, episode_ref)` provides a single offline read-only overview of Tools27-30:progress, both lineage scopes and recovery. Recovery gates further diagnostics; legacy/custom/stale observations retain distinct attention reasons. No executable suggested_call, action authorization or end-to-end freshness claim. Existing30 tool contracts/Skills remain unchanged. See docs/api.md.
+Tool31 `inspect_learning_workflow_status(podcast_id, episode_ref)` provides a single offline read-only overview of Tools27-30:progress, both lineage scopes and recovery. Recovery gates further diagnostics; legacy/custom/stale observations retain distinct attention reasons. No executable suggested_call, action authorization or end-to-end freshness claim. Existing30 tool contracts/Skills remain unchanged. See SPEC051 and docs/api.md.
 
-Tool32 `advance_learning_workflow` previews and confirms one explicit-episode learning action with metadata action/plan binding; no automatic chain or repair. See docs/api.md. Existing Tools1-31 retain their contracts.
+Tool32 `advance_learning_workflow` previews and confirms one explicit-episode learning action with metadata action/plan binding; no automatic chain or repair. See docs/api.md and SPEC052. Existing Tools1-31 retain their contracts.
 
-Tool35 `query_source_content` reads one prepared RSS/YouTube/X transcript without SQLite. Pair with [source-content-qa Skill](.agents/skills/source-content-qa/SKILL.md) for timed evidence answers and complete/partial notes; host AI privacy/billing applies.
+Tool35 `query_source_content` reads one prepared RSS/YouTube/X transcript without SQLite. Pair with [source-content-qa Skill](.agents/skills/source-content-qa/SKILL.md) for timed evidence answers and complete/partial notes; host AI privacy/billing applies. [Quickstart](specs/056-source-content-query/quickstart.md).

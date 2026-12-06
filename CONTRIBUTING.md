@@ -4,8 +4,8 @@ Thanks for looking. This is a working research project, not a product with a
 support team, so the most useful thing this document can do is tell you where
 the tripwires are before you hit one.
 
-Read [`AGENTS.md`](AGENTS.md) too. Its Engineering Rules are authoritative and
-apply to humans and agents alike; everything here is compatible with it.
+Read [`AGENTS.md`](AGENTS.md) too. Its rules apply to humans and agents alike;
+everything here is compatible with it.
 
 Participation is governed by the
 [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -59,6 +59,10 @@ look at your change: `test_mcp_http_transport` spawns a subprocess, so it goes
 red whenever the environment does not match what `pyproject.toml` declares
 (most often because `pip install -e .` was skipped).
 
+Run the targeted tests for your change type first —
+[`docs/verification-matrix.md`](docs/verification-matrix.md) maps change types to
+the guard tests that cover them.
+
 ## Rules that are not up for discussion
 
 These are product boundaries, not style preferences. A change that crosses one
@@ -92,6 +96,19 @@ will not be merged regardless of how good the code is.
 - **Windows only, in practice.** PowerShell is the default shell, and pytest is
   configured with a repo-local basetemp because long temp paths hit the 260-char
   `MAX_PATH` limit. Run pytest from the repo root.
+
+## Feature work
+
+New features start from a spec agreed in the issue tracker before
+implementation, not after. Break the spec into tickets and implement each one
+test-first.
+
+`specs/` is a frozen record of the features built under Spec Kit;
+[`specs/README.md`](specs/README.md) is its registry. Do not add packages to it.
+[ADR-0007](docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md)
+records why.
+
+For a bug fix or a small correction, skip all of that and open a pull request.
 
 ## Pull requests
 

@@ -5,7 +5,8 @@ functions, the artifact paths they write, the CLI scripts that wrap them, and
 the MCP tool registry.
 
 For a short introduction and a first run, start at the
-[README](../README.md).
+[README](../README.md). For project status, spec history, and open blockers,
+see [`agent-handoff.md`](agent-handoff.md).
 
 Nothing in this repository, and nothing any of these functions produce, is
 investment advice.
@@ -765,13 +766,13 @@ Example query arguments (no execution): `{"podcast_id":"x-raytar","episode_ref":
 
 Tool25 adds `metadata_writes` separately from its unchanged two-output writes/reuses. Generation previews list workflow_derivation.lineage.json; reuse lists none and leaves existing records unchanged. Actual generation publishes05/06 plus this owned record in one directory swap, with hashes of consumed lecture03/04/07, effective configured tools, rendered request and staged output bytes. Generation refuses unrecognized reserved-name collisions before provider construction. Existing report-failure/recovery distinctions remain. Updated workflow-derivation-bundle Skill requires/discloses metadata_writes; older previews lacking it are incompatible.
 
-Legacy pairs are untracked; a recorded custom context is not_evaluated by the default-only query. Current means equality to recorded derivation inputs/outputs observed now, not lecture-to-transcript freshness or semantic quality. No automatic backfill/regeneration and no atomic observation claim.
+Legacy pairs are untracked; a recorded custom context is not_evaluated by the default-only query. Current means equality to recorded derivation inputs/outputs observed now, not lecture-to-transcript freshness or semantic quality. No automatic backfill/regeneration and no atomic observation claim. See specs/048-workflow-derivation-lineage/contracts/lineage.md.
 
 ### Study-guide lineage (Tool 29)
 
 `inspect_study_guide_lineage` requires explicit podcast_id and episode_ref; no confirm/force/ack. Existing ok/data envelope returns status=current/stale/untracked/not_generated/blocked, fixed reason, ordered changed_roles, scope=study_guide_inputs_outputs, read_only=true, network_access=false, warnings=[study_guide_scope_only,non_atomic_observation]. No source bodies, paths, hashes or arbitrary exception text in query. Legacy03/04/07 is untracked; partial outputs/orphan receipt blocked. Current compares full consumed semantic summary, recipe/request and actual output bytes;00 is excluded. Generation publishes one strict bounded receipt with the lecture; Tool26 preview separates metadata_writes from writes/reuses/report_writes. Unsafe/recovery state refuses inspection or generation. No backfill, repair, enforcement or authenticity proof.
 
-Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged.
+Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged. See SPEC049.
 
 ### Learning-bundle recovery (Tool 30)
 
@@ -779,7 +780,7 @@ Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline re
 
 The response is the existing `{"ok": true, "data": ...}` envelope. Data includes `status`, `reason`, `manual_review_required`, five `locations`, `scope="learning_bundle_recovery"`, `read_only=true`, `network_access=false`, and fixed diagnostic warnings. States: `clear` (no observed recovery/anomaly), `recovery_present` (safe recovery directory exists), or `blocked` (identity, unsafe/unavailable inspection, partial groups or receipt/output anomalies). Unknown inspection is never absence. Record `valid`/output `match` checks recorded output consistency only; it does not establish source freshness, authenticity, publication outcome or a latest winner. Missing legacy records remain absent, without backfill.
 
-No confirm/force/ack/provider/path inputs, writes, network, generation, cleanup, repair commands or automatic cache rebuild. Failed/ambiguous publication requires human review. Tools1-29 and existing Skills retain their behavior. Directory entries are capped at256; records64KiB and output files64MiB. Restart an already running MCP server to expose Tool30.
+No confirm/force/ack/provider/path inputs, writes, network, generation, cleanup, repair commands or automatic cache rebuild. Failed/ambiguous publication requires human review. Tools1-29 and existing Skills retain their behavior. Directory entries are capped at256; records64KiB and output files64MiB. See [SPEC050](../specs/050-learning-bundle-recovery/spec.md) and [the closed response contract](../specs/050-learning-bundle-recovery/data-model.md). Restart an already running MCP server to expose Tool30.
 
 ### Learning workflow status overview (Tool 31)
 
@@ -789,7 +790,7 @@ The existing `{"ok": true, "data": ...}` envelope contains compact `recovery`, `
 
 No child paths, bodies, fingerprints, arbitrary warnings or `suggested_call` are forwarded. No execution authorization, confirm/force/ack/provider/path/context inputs, writes, network/provider/environment/report/cache calls, retry, repair, cleanup or generation chain. Existing Tools1-30 and Skills retain their contracts; use Tool27 for separate preview guidance and Tool30 for detailed recovery. Fixed warnings include non-atomic observation, unevaluated summary-to-transcript freshness, no execution authorization and unproven publication outcome. Unexpected child failure becomes a finite blocked section; independent clear-gated diagnostics still run.
 
-Restart an existing MCP process manually to expose Tool31.
+See [SPEC051](../specs/051-learning-workflow-status/spec.md), [response model](../specs/051-learning-workflow-status/data-model.md) and [query contract](../specs/051-learning-workflow-status/contracts/status.md). Restart an existing MCP process manually to expose Tool31.
 
 ### Single learning workflow action (Tool 32)
 
@@ -797,7 +798,7 @@ Restart an existing MCP process manually to expose Tool31.
 
 After explicit approval, confirm returns the preview action/id as `expected_action`/`expected_plan_id`; generation requires the existing exact cost acknowledgement. It recomputes the current plan; detected action/cost/path-plan drift stops before dispatch. Cover always passes empty ack, including when caller supplies an acknowledgement. Execute exactly one existing Core runner with `force=false`, default context/provider, then report and stop. No chained action, post-execution query, retry, repair, duplicate report or automatic cache rebuild. Successful execution returns owned outputs/child report paths and `follow_up=preview_again`; it does not claim the next action was inspected.
 
-Plan identity binds metadata only, not file content or persistent approval. Observations are non-atomic; callers serialize writers. Existing child publication/rollback/cleanup/report failures retain safe phase messages. Unexpected errors or results after dispatch warn local files may have changed; no retry/rollback guarantee. No force/provider/path/context input. Acknowledgement, raw content, arbitrary child warnings and exceptions are not returned. Tools1-31 retain exact signatures/order. Restart an existing MCP server manually to expose Tool32; no deployment is performed.
+Plan identity binds metadata only, not file content or persistent approval. Observations are non-atomic; callers serialize writers. Existing child publication/rollback/cleanup/report failures retain safe phase messages. Unexpected errors or results after dispatch warn local files may have changed; no retry/rollback guarantee. No force/provider/path/context input. Acknowledgement, raw content, arbitrary child warnings and exceptions are not returned. Tools1-31 retain exact signatures/order. See [SPEC052](../specs/052-learning-workflow-advance/spec.md) and [the contract](../specs/052-learning-workflow-advance/contracts/advance.md). Restart an existing MCP server manually to expose Tool32; no deployment is performed.
 
 Tool32 missing-cover qualification:Tool31 normally gates a partial lecture. If only00 is absent,Tool32 may separately inspect detailedTool30,require all recovery locations absent,complete safe03/04/07 with matching receipt,and both05/06 absent or complete with matching receipt. Tool27 must select complete_cover;Tool29 must be current,andTool28 current(if pair exists) or not_generated. Any stale/legacy/custom/unknown/refused observation stops. This does not changeTool30/31 or repair recovery entries;cover_absence_checked_separately discloses the extra qualification.
 
@@ -860,6 +861,7 @@ inspection preserves original records; SQLite schema remains unchanged.
 Copy the updated source-preparation Skill and its response-contract reference
 together when porting. SDK fixtures verify local transport/worker behavior;
 live Hermes mounting and transcript accuracy remain separate operator checks.
+See [SPEC055 quickstart](../specs/055-source-preparation-transcription-settings/quickstart.md).
 
 ### Prepared source content query (Tool 35)
 
@@ -867,12 +869,12 @@ Tool35 `query_source_content` supports inspect, read and literal search.
 
 `query_source_content(podcast_id, episode_ref, action="inspect", expected_source_version="", query="", start_seconds=None, end_seconds=None, cursor="", limit=40, max_chars=8000)` reads one already prepared RSS/YouTube/X transcript without SQLite. Inspect returns metadata/version only; read returns timed text; search is literal case-insensitive keyword matching. Read/search require the inspected version. Follow next_cursor with unchanged scope; coverage/chunk offsets distinguish complete delivery from truncation or final-page-only evidence. Changed/unsafe/ambiguous/partial/empty sources fail closed. No network, provider, writes, preparation or automatic cache rebuild. Returned evidence may be processed/billed by Hermes host model. Chat notes do not publish formal lectures; existing generation confirmation/api_cost_ack remain. This is not universal video-platform support.
 
-Use the portable [source-content-qa Skill](../.agents/skills/source-content-qa/SKILL.md) for timed answers and complete/partial learning notes. Synthetic/SDK acceptance is distinct from real Hermes mounting.
+Use the portable [source-content-qa Skill](../.agents/skills/source-content-qa/SKILL.md) for timed answers and complete/partial learning notes. See [SPEC056 quickstart](../specs/056-source-content-query/quickstart.md). Synthetic/SDK acceptance is distinct from real Hermes mounting.
 
 ### Tool35 diagnostic clarification (SPEC059)
 
-Tool35 retains its signature, bounds and finite reasons. Inspect query/paging misuse explains 'inspect 只接受 podcast_id、episode_ref'; malformed expected_source_version requires64 lowercase hex. Malformed cursor encoding and query-scope/continuation mismatch use distinct fixed invalid_cursor messages. Legal-looking version mismatch remains source_changed: stop, do not adopt a new version. No request values or transcript bodies are echoed. Recovery is host Skill guidance, not server automatic retry/session state; all preparation/generation boundaries remain.
+Tool35 retains its signature, bounds and finite reasons. Inspect query/paging misuse explains 'inspect 只接受 podcast_id、episode_ref'; malformed expected_source_version requires64 lowercase hex. Malformed cursor encoding and query-scope/continuation mismatch use distinct fixed invalid_cursor messages. Legal-looking version mismatch remains source_changed: stop, do not adopt a new version. No request values or transcript bodies are echoed. Recovery is [host Skill guidance](../specs/059-source-learning-reliability/contracts/learning.md), not server automatic retry/session state; all preparation/generation boundaries remain.
 
 ## SPEC060 source-content continuation compatibility
 
-Tool35 query_source_content retains its public arguments, output limits, full64-character expected_source_version and stateless behavior. Newly emitted next_cursor values are canonical57-character c1 tokens bound to source identity/version, action, literal query, time window and position including text_offset. Existing legacy Base64/JSON cursors remain accepted and upgrade on the next page. Clients copy returned cursor/version unchanged and do not decode or manufacture tokens. Changed sources still fail source_changed; malformed or differently bound cursors fail invalid_cursor without source content in errors. Registry remains35 tools.
+Tool35 query_source_content retains its public arguments, output limits, full64-character expected_source_version and stateless behavior. Newly emitted next_cursor values are canonical57-character c1 tokens bound to source identity/version, action, literal query, time window and position including text_offset. Existing legacy Base64/JSON cursors remain accepted and upgrade on the next page. Clients copy returned cursor/version unchanged and do not decode or manufacture tokens. Changed sources still fail source_changed; malformed or differently bound cursors fail invalid_cursor without source content in errors. Registry remains35 tools. See [contract](../specs/060-source-learning-host-reliability/contracts/learning.md).

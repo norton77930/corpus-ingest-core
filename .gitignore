@@ -36,7 +36,8 @@ uv.lock
 # Writer locks. A `.claim` is a transient dot-prefixed sibling of the artifact it
 # guards and is meaningless outside the run that took it.
 *.claim
-# Per-session scratch handoffs at the repo root.
+# Per-session scratch handoffs at the repo root. The durable, reviewed handoff
+# document is docs/agent-handoff.md.
 /HANDOFF-*-SESSION.md
 
 # Agent-runtime scratch: provost runtime state and per-task acceptance files.

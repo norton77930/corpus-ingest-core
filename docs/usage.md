@@ -290,10 +290,11 @@ These are boundaries, not a backlog:
 - **Deterministic and LLM outputs are never merged.** The rule-based path is the
   default and stays re-derivable offline; LLM output is labelled as an LLM
   intermediate artifact and passes a deterministic review gate before anything
-  downstream may consume it.
+  downstream may consume it. [`docs/architecture.md`](architecture.md) explains
+  why that separation is load-bearing.
 
 Summaries and extracted mentions can be incomplete or wrong, and LLM-generated
 content can be confidently mistaken. Verify anything that matters against the
 original audio and a primary source.
 
-Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged.
+Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged. See SPEC049.
