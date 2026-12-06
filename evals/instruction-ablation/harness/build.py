@@ -48,7 +48,7 @@ MINIMAL_ROOT = """# Repository Agent Instructions
 - Verify before claiming completion: `python -m pytest` and `python -m compileall src scripts`.
 """
 
-HOOK = '''
+HOOK = """
 
 # --- baseline: tests coupled to documentation text are not collected ---
 def pytest_collection_modifyitems(config, items):
@@ -65,7 +65,7 @@ def pytest_collection_modifyitems(config, items):
     if drop:
         config.hook.pytest_deselected(items=drop)
         items[:] = keep
-'''
+"""
 
 
 def remove(root: Path, rel: str) -> None:

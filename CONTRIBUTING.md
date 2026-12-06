@@ -59,10 +59,6 @@ look at your change: `test_mcp_http_transport` spawns a subprocess, so it goes
 red whenever the environment does not match what `pyproject.toml` declares
 (most often because `pip install -e .` was skipped).
 
-Run the targeted tests for your change type first —
-[`docs/verification-matrix.md`](docs/verification-matrix.md) maps change types to
-the guard tests that cover them.
-
 ## Rules that are not up for discussion
 
 These are product boundaries, not style preferences. A change that crosses one
@@ -96,20 +92,6 @@ will not be merged regardless of how good the code is.
 - **Windows only, in practice.** PowerShell is the default shell, and pytest is
   configured with a repo-local basetemp because long temp paths hit the 260-char
   `MAX_PATH` limit. Run pytest from the repo root.
-
-## Feature work
-
-New features go through Spec Kit before implementation, not after:
-
-```text
-constitution -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> implement -> converge
-```
-
-Packages live in `specs/<nnn>-<name>/`; [`specs/README.md`](specs/README.md) is
-the registry and explains how to select one. Set `SPECIFY_FEATURE_DIRECTORY`
-explicitly — the repo does not pin a single active feature.
-
-For a bug fix or a small correction, skip all of that and open a pull request.
 
 ## Pull requests
 

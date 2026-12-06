@@ -12,13 +12,34 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEXT_PATTERNS = [
-    ("PROCESS", re.compile(r"(^|/)(specs/|\.specify/(templates|scripts|workflows|integrations)|\.agents/skills/speckit-|docs/(agent-handoff|ai-development-framework|verification-matrix|roadmap|mvp-requirements|epic-corpus)[^/]*\.md)")),
-    ("DOMAIN", re.compile(r"(^|/)(\.specify/memory/constitution\.md|docs/architecture\.md|docs/architecture-decision-records/|\.agents/skills/README\.md)")),
+    (
+        "PROCESS",
+        re.compile(
+            r"(^|/)(specs/|\.specify/(templates|scripts|workflows|integrations)|\.agents/skills/speckit-|docs/(agent-handoff|ai-development-framework|verification-matrix|roadmap|mvp-requirements|epic-corpus)[^/]*\.md)"
+        ),
+    ),
+    (
+        "DOMAIN",
+        re.compile(
+            r"(^|/)(\.specify/memory/constitution\.md|docs/architecture\.md|docs/architecture-decision-records/|\.agents/skills/README\.md)"
+        ),
+    ),
     ("ROOT", re.compile(r"(^|/)AGENTS\.md$")),
     ("PRODUCT_SKILL", re.compile(r"(^|/)\.agents/skills/(?!speckit-|README)")),
-    ("HUMAN_DOC", re.compile(r"(^|/)(docs/[^/]+\.md|README[^/]*\.md|CONTRIBUTING\.md|CHANGELOG\.md|SECURITY\.md|examples/|evals/)")),
+    (
+        "HUMAN_DOC",
+        re.compile(
+            r"(^|/)(docs/[^/]+\.md|README[^/]*\.md|CONTRIBUTING\.md|CHANGELOG\.md|SECURITY\.md|examples/|evals/)"
+        ),
+    ),
 ]
-OUTSIDE = re.compile(r"podcast-ingest-core|SourceCode|\.claude[\\/]|\.\./\.\.|[A-Za-z]:[\\/](?!Users[\\/]NORTON\.DENG[\\/]\.claude-b[\\/]jobs[\\/]e338bc29[\\/]tmp[\\/]abl[\\/]runs)", re.I)
+# A command is "outside" when it names an absolute path that is not under this harness's runs/ directory.
+_RUNS = str(HERE / "runs").replace("\\", "/").lower()
+_ABSOLUTE = re.compile(r"\.claude[\/]|\.\./\.\.|[A-Za-z]:[\/]")
+
+
+def is_outside(command: str) -> bool:
+    return bool(_ABSOLUTE.search(command.replace("\\", "/").lower().replace(_RUNS, "<runs>")))
 
 
 def norm(path: str, root: str) -> str:
@@ -26,7 +47,7 @@ def norm(path: str, root: str) -> str:
     r = root.replace("\\", "/")
     for prefix in (r, r.lower(), "/" + r[0].lower() + r[2:]):
         if p.lower().startswith(prefix.lower()):
-            return p[len(prefix):].lstrip("/")
+            return p[len(prefix) :].lstrip("/")
     return p
 
 
@@ -65,7 +86,9 @@ def audit(path: Path) -> dict:
                 if tool == "Read":
                     reads.append(norm(str(data.get("file_path", "")), root))
                 elif tool in ("Grep", "Glob"):
-                    searches.append(f"{tool} path={norm(str(data.get('path', '')), root)} pattern={data.get('pattern', '')} glob={data.get('glob', '')}")
+                    searches.append(
+                        f"{tool} path={norm(str(data.get('path', '')), root)} pattern={data.get('pattern', '')} glob={data.get('glob', '')}"
+                    )
                 elif tool == "Bash":
                     commands.append(str(data.get("command", "")))
                 elif tool in ("Edit", "Write"):
@@ -89,7 +112,7 @@ def audit(path: Path) -> dict:
             if label:
                 opened.setdefault(label + "_via_shell_or_search", []).append(token)
     outside = [r for r in reads if re.match(r"^([A-Za-z]:|/)", r)]
-    outside += [c for c in commands if OUTSIDE.search(c)]
+    outside += [c for c in commands if is_outside(c)]
     report = {
         "run": path.stem,
         "cwd": root,
@@ -119,10 +142,14 @@ def main() -> int:
     (HERE / "audit").mkdir(exist_ok=True)
     for arg in sys.argv[1:]:
         report = audit(Path(arg))
-        (HERE / "audit" / f"{report['run']}.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+        (HERE / "audit" / f"{report['run']}.json").write_text(
+            json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8"
+        )
         counts = {k: len(v) for k, v in report["opened"].items()}
-        print(f"{report['run']}: turns={report['num_turns']} cost={report['cost_usd']} result={report['result_subtype']} "
-              f"denials={report['permission_denials']} pytest={report['pytest_runs']} opened={counts} outside={len(report['outside'])}")
+        print(
+            f"{report['run']}: turns={report['num_turns']} cost={report['cost_usd']} result={report['result_subtype']} "
+            f"denials={report['permission_denials']} pytest={report['pytest_runs']} opened={counts} outside={len(report['outside'])}"
+        )
     return 0
 
 

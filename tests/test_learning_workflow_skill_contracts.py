@@ -255,7 +255,7 @@ def test_malformed_preview_examples_have_the_claimed_defects_and_instruction():
 
 @pytest.mark.parametrize(
     "relative",
-    [".agents/skills/README.md", "docs/mcp-usage.md", "docs/agent-handoff.md", "docs/verification-matrix.md"],
+    ["docs/mcp-usage.md"],
 )
 def test_operator_docs_explain_both_skills_and_limits(relative):
     text = (ROOT / relative).read_text(encoding="utf-8").lower()

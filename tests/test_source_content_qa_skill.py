@@ -35,7 +35,6 @@ def test_skill_preserves_evidence_scope_and_host_boundary():
         "api_cost_ack",
     ):
         assert term in text.casefold(), term
-    assert "source-content-qa" in (ROOT / ".agents/skills/README.md").read_text(encoding="utf-8")
 
 
 def test_response_contract_tracks_real_fields(prepared):

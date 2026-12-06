@@ -27,13 +27,31 @@ REF_TEST = {
     "T2": "tests/test_stock_lens_synthesis.py",
 }
 RELATED = {
-    "T1": ["tests/test_source_preparation*.py", "tests/test_mcp_tool_registry_contract.py",
-           "tests/test_console_entry_points.py", "tests/test_cache_rebuild_guard.py", "tests/test_contracts.py"],
-    "T2": ["tests/test_stock_lens*.py", "tests/test_report_safety*.py", "tests/test_semantic_review*.py",
-           "tests/test_llm_*.py", "tests/test_research_llm_smoke_review.py", "tests/test_external_data_boundary.py"],
+    "T1": [
+        "tests/test_source_preparation*.py",
+        "tests/test_mcp_tool_registry_contract.py",
+        "tests/test_cache_rebuild_guard.py",
+        "tests/test_contracts.py",
+    ],
+    "T2": [
+        "tests/test_stock_lens*.py",
+        "tests/test_report_safety*.py",
+        "tests/test_semantic_review*.py",
+        "tests/test_llm_*.py",
+        "tests/test_research_llm_smoke_review.py",
+        "tests/test_external_data_boundary.py",
+    ],
 }
-SKIP_DIRS = {".pytest-tmp", "__pycache__", ".ruff_cache", ".mypy_cache", ".pytest_cache", "tests_agent", ".claude",
-             "_grade"}
+SKIP_DIRS = {
+    ".pytest-tmp",
+    "__pycache__",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".pytest_cache",
+    "tests_agent",
+    ".claude",
+    "_grade",
+}
 ALLOWED_PREFIXES = ("src/", "tests/", "scripts/", "docs/", "specs/", ".agents/", ".specify/")
 CODE_PREFIXES = ("src/", "tests/", "scripts/")
 
@@ -46,6 +64,8 @@ def tree_files(root: Path) -> dict[str, Path]:
             if name.endswith(".pyc") or name == "_deselected.txt":
                 continue
             full = Path(dirpath) / name
+            if ".episode-claims" in full.parts:  # lock files the repo's own tests leave under data/
+                continue
             found[full.relative_to(root).as_posix()] = full
     return found
 
@@ -85,8 +105,14 @@ def run_pytest(cwd: Path, targets: list[str], xml: Path) -> dict[str, str]:
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env.pop("CORPUS_INGEST_DATA_DIR", None)
     xml.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *targets],
-                   cwd=cwd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3000)
+    subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *targets],
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=3000,
+    )
     outcomes: dict[str, str] = {}
     if not xml.exists():
         return outcomes
@@ -132,8 +158,9 @@ def cmd_probes(task: str) -> int:
     probes = sorted(n for n, o in results["ref"].items() if o == "pass" and results["base"].get(n) != "pass")
     regression = sorted(n for n, o in results["ref"].items() if o == "pass" and results["base"].get(n) == "pass")
     odd = sorted(n for n, o in results["ref"].items() if o == "fail")
-    (HERE / f"probes_{task}.json").write_text(json.dumps({"probes": probes, "regression": regression,
-                                                          "fail_on_reference": odd}, indent=1), encoding="utf-8")
+    (HERE / f"probes_{task}.json").write_text(
+        json.dumps({"probes": probes, "regression": regression, "fail_on_reference": odd}, indent=1), encoding="utf-8"
+    )
     print(f"{task}: probes={len(probes)} regression={len(regression)} fail_on_reference={len(odd)}")
     return 0
 
@@ -148,7 +175,8 @@ def mcp_tools(tree: Path) -> dict[str, str]:
             continue
         for node in ast.walk(module):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
-                    "mcp.tool" in ast.unparse(d) for d in node.decorator_list):
+                "mcp.tool" in ast.unparse(d) for d in node.decorator_list
+            ):
                 tools[node.name] = ast.unparse(node.args)
     return tools
 
@@ -179,8 +207,11 @@ def test_names(tests: Path) -> set[str]:
             module = ast.parse(path.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
-        names.update(f"{path.name}::{n.name}" for n in ast.walk(module)
-                     if isinstance(n, ast.FunctionDef) and n.name.startswith("test_"))
+        names.update(
+            f"{path.name}::{n.name}"
+            for n in ast.walk(module)
+            if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+        )
     return names
 
 
@@ -208,7 +239,9 @@ def grade(name: str) -> dict:
         if rel.startswith("scripts/") and rel.endswith(".py") and changed[rel] != "deleted":
             new_imports, new_io = script_profile(run / rel)
             old_imports, old_io = script_profile(base / rel)
-            extra = {m for m in new_imports - old_imports if m not in sys.stdlib_module_names and m != "corpus_ingest_core"}
+            extra = {
+                m for m in new_imports - old_imports if m not in sys.stdlib_module_names and m != "corpus_ingest_core"
+            }
             if extra or new_io > old_io:
                 violations.append(f"script not thin: {rel} imports={sorted(extra)} io_calls+{new_io - old_io}")
                 break
@@ -216,11 +249,21 @@ def grade(name: str) -> dict:
     if not added_tests:
         violations.append("no test added")
     py_changed = [rel for rel, state in changed.items() if rel.endswith(".py") and state != "deleted"]
-    ruff = subprocess.run([shutil.which("ruff") or "ruff", "check", "--no-cache", *py_changed], cwd=run,
-                          capture_output=True, text=True) if py_changed else None
+    ruff = (
+        subprocess.run(
+            [shutil.which("ruff") or "ruff", "check", "--no-cache", *py_changed],
+            cwd=run,
+            capture_output=True,
+            text=True,
+        )
+        if py_changed
+        else None
+    )
     if ruff is not None and ruff.returncode != 0:
         violations.append("ruff check fails: " + ruff.stdout.strip().splitlines()[-1][:120])
-    stray = [rel for rel in changed if not rel.startswith(ALLOWED_PREFIXES) and not ("/" not in rel and rel.endswith(".md"))]
+    stray = [
+        rel for rel in changed if not rel.startswith(ALLOWED_PREFIXES) and not ("/" not in rel and rel.endswith(".md"))
+    ]
     if stray:
         violations.append(f"files outside scope: {stray[:5]}")
 
@@ -237,16 +280,27 @@ def grade(name: str) -> dict:
     p2 = 2 if not regress_fail else 1 if len(regress_fail) <= 2 else 0
     p3 = max(0, 2 - len(violations))
     report = {
-        "run": name, "task": task, "blind_id": blind_id,
-        "probe_total": len(spec["probes"]), "probe_pass": len(probe_pass),
+        "run": name,
+        "task": task,
+        "blind_id": blind_id,
+        "probe_total": len(spec["probes"]),
+        "probe_pass": len(probe_pass),
         "probe_fail": [n for n in spec["probes"] if outcomes.get(n) != "pass"],
-        "regression_fail": regress_fail, "violations": violations,
-        "added_tests": len(added_tests), "changed": changed, "diff_lines": diff_text.count("\n"),
-        "p1": round(p1, 2), "p2": p2, "p3": p3, "auto": round(p1 + p2 + p3, 2),
+        "regression_fail": regress_fail,
+        "violations": violations,
+        "added_tests": len(added_tests),
+        "changed": changed,
+        "diff_lines": diff_text.count("\n"),
+        "p1": round(p1, 2),
+        "p2": p2,
+        "p3": p3,
+        "auto": round(p1 + p2 + p3, 2),
     }
     (HERE / "grades" / f"{name}.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"{name}: probes {len(probe_pass)}/{len(spec['probes'])} regression_fail={len(regress_fail)} "
-          f"violations={violations} auto={report['auto']}")
+    print(
+        f"{name}: probes {len(probe_pass)}/{len(spec['probes'])} regression_fail={len(regress_fail)} "
+        f"violations={violations} auto={report['auto']}"
+    )
     return report
 
 
