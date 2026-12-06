@@ -23,7 +23,7 @@ ADR-0006 要求新功能走 full Spec Kit flow，產出放 `specs/<feature>`。�
 ## Consequences
 
 - `docs/roadmap.md`、`docs/architecture.md`、`docs/agent-handoff.md` 中提到 Spec Kit 流程與 `$speckit-*` 指令的段落是歷史敘述，不是現行指引。
-- `.specify/memory/constitution.md` 的「Spec Kit Development Workflow」段落改寫為「Development Workflow」（v1.1.0）；九條原則不變。
+- `.specify/memory/constitution.md` 的「Spec Kit Development Workflow」段落改寫為「Development Workflow」（v1.1.0）；v1.2.0 再刪除原則 IX 中「文件階段必須有 docs test 鎖定指引」的要求。
 - 舊 spec 的內容仍可在 `specs/` 查閱，但不保證與現行程式碼一致。
 
 ## Guardrails & Tests

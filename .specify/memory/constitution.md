@@ -16,6 +16,11 @@ Version change: 1.0.1 -> 1.1.0 (MINOR, 2026-12-06)
   ADR-0006). No principle or safety boundary is amended.
 - The Spec Kit templates, scripts and skills named below were removed in the
   same change; the entries are kept as history.
+Version change: 1.1.0 -> 1.2.0 (MINOR, 2026-12-06)
+- Principle IX no longer requires docs tests that lock the wording of
+  documentation or spec-only phases. Tests that only assert a document
+  contains a string were removed; tests that check documents against code
+  stay. The TDD and verification requirements are unchanged.
 Modified principles:
 - Template principle placeholders -> Local Artifacts and Evidence Traceability
 - Template principle placeholders -> Thin Interfaces over Thick Core
@@ -135,8 +140,7 @@ hide side effects and make workflow outcomes harder to audit.
 ### IX. TDD and Verification Gates
 
 New behavior MUST be covered by targeted tests written before implementation
-where practical. Documentation/spec-only phases MUST include docs tests that
-lock the intended guidance. Before claiming completion, the relevant targeted
+where practical. Before claiming completion, the relevant targeted
 tests, `python -m pytest`, and `python -m compileall src scripts` MUST be run or
 the reason for skipping MUST be stated.
 
@@ -183,4 +187,4 @@ Every implementation review MUST check compliance with dry-run behavior, LLM
 acknowledgement, secret handling, evidence separation, external-data boundaries,
 manual cache rebuild, no investment advice, and verification commands.
 
-**Version**: 1.1.0 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-12-06
+**Version**: 1.2.0 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-12-06
