@@ -1,4 +1,4 @@
-"""Runtime dependency allowlist (constitution VII, ADR-0005).
+"""Runtime dependency allowlist (ADR-0005).
 
 Invariant protected: the distribution names in ``[project].dependencies`` of
 ``pyproject.toml`` equal ``FROZEN_DEPENDENCIES``. Adding or removing a runtime

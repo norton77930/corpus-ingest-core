@@ -1,4 +1,4 @@
-"""mypy baseline cannot grow (constitution VII, pyproject ``[[tool.mypy.overrides]]``).
+"""mypy baseline cannot grow (pyproject ``[[tool.mypy.overrides]]``).
 
 Invariants protected:
 - Every module that ``pyproject.toml`` exempts with ``ignore_errors = true``

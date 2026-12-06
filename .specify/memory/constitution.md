@@ -10,6 +10,12 @@ Version change: 1.0.0 -> 1.0.1 (PATCH, 2026-08-29)
 - Not renamed: "Gooaye Research System". That half names the system this
   constitution was ratified for, which is a historical fact rather than a
   product label.
+Version change: 1.0.1 -> 1.1.0 (MINOR, 2026-12-06)
+- Section "Spec Kit Development Workflow" -> "Development Workflow": specs
+  move to the issue tracker and specs/ is frozen (ADR-0007 supersedes
+  ADR-0006). No principle or safety boundary is amended.
+- The Spec Kit templates, scripts and skills named below were removed in the
+  same change; the entries are kept as history.
 Modified principles:
 - Template principle placeholders -> Local Artifacts and Evidence Traceability
 - Template principle placeholders -> Thin Interfaces over Thick Core
@@ -151,23 +157,15 @@ Research phases MUST preserve local artifact ownership:
 - MCP responses MUST use their existing success, dry-run, and error envelopes
   unless a future approved phase changes that contract.
 
-## Spec Kit Development Workflow
+## Development Workflow
 
-Future functional work MUST use the full Spec Kit flow before implementation:
+Future functional work MUST start from a spec agreed in the issue tracker before
+implementation. The spec is broken into tickets and each ticket is implemented
+test-first. `specs/` is a frozen record of the features built under Spec Kit and
+MUST NOT gain new packages. ADR-0007 records this decision.
 
-1. `$speckit-constitution` establishes or amends project principles.
-2. `$speckit-specify` captures user-facing requirements.
-3. `$speckit-clarify` resolves high-impact ambiguity before technical planning.
-4. `$speckit-plan` creates the technical plan and design artifacts.
-5. `$speckit-checklist` creates feature-specific quality and safety checks.
-6. `$speckit-tasks` creates dependency-ordered implementation tasks.
-7. `$speckit-analyze` checks spec, plan, and tasks for contradictions.
-8. `$speckit-implement` executes the approved task list.
-9. `$speckit-converge` compares code with spec/plan/tasks and adds missing work.
-
-`$speckit-taskstoissues` is optional and is used only when GitHub issue handoff
-is needed. Small docs/test corrections may be handled directly when the user
-provides a concrete plan, but they still MUST preserve this constitution.
+Small docs/test corrections may be handled directly when the user provides a
+concrete plan, but they still MUST preserve this constitution.
 
 ## Governance
 
@@ -185,4 +183,4 @@ Every implementation review MUST check compliance with dry-run behavior, LLM
 acknowledgement, secret handling, evidence separation, external-data boundaries,
 manual cache rebuild, no investment advice, and verification commands.
 
-**Version**: 1.0.1 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-08-29
+**Version**: 1.1.0 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-12-06

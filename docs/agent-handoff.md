@@ -26,7 +26,7 @@ For historical context, 016 introduced 13 reviewed tools before 017 added the fo
 | 主題 | Source of truth |
 | --- | --- |
 | Agent hard constraints | `AGENTS.md` |
-| 專案原則 / 安全邊界 | `.specify/memory/constitution.md`（v1.0.0） |
+| 專案原則 / 安全邊界 | `.specify/memory/constitution.md`（v1.1.0） |
 | 邊界的 executable record | `tests/`（尤其 Batch 2 guard tests，見下表） |
 | 驗證指令 | `docs/verification-matrix.md` |
 | 功能規格 | `specs/`（`specs/README.md` 是 registry） |

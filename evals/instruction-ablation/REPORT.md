@@ -113,7 +113,9 @@ What stands after the correction:
 | `tests/test_guard_*.py` (9 files) | kept |
 | `specs/` (483 files) | restored, frozen as a record ([ADR-0007](../../docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md)) |
 | `docs/architecture.md`, the ADRs, `docs/roadmap.md`, `docs/mvp-requirements.md` | restored |
-| `docs/agent-handoff.md`, `docs/verification-matrix.md`, `docs/ai-development-framework.md`, the closeout document, `.specify/memory/constitution.md` | restored; a per-claim classification decides later |
+| `docs/agent-handoff.md`, `docs/verification-matrix.md`, `docs/ai-development-framework.md` | restored; a per-section classification found each about a quarter stale, and shrinking them waits for the owner |
+| `.specify/memory/constitution.md` | restored and amended to 1.1.0: the Spec Kit workflow section now states the issue-tracker workflow |
+| `docs/epic-corpus-semantic-completion-closeout.md` | deleted after classification: a pull-request draft from August whose premises (no remote, 21 tools, next package 025) are no longer true |
 | `.specify/` templates and scripts, `.agents/skills/speckit-*` | still deleted: the owner chose to stop using Spec Kit (ADR-0007) |
 | `.agents/skills/README.md` | still deleted, pending the same classification |
 | Tests that only assert a document contains a string | still deleted; `tests/test_docs_registry_count_consistency.py`, which checks documents against the live registry, is back at its original scope |
