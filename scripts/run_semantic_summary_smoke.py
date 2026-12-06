@@ -20,6 +20,7 @@ from corpus_ingest_core.local_env import (
     load_local_env_unless_disabled,
     local_env_metadata,
 )
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 from corpus_ingest_core.semantic_summarizer import SEMANTIC_API_COST_ACK
 from corpus_ingest_core.serialization import to_jsonable
 
@@ -138,7 +139,7 @@ def _resolve_llm_options(args: argparse.Namespace) -> tuple[str, str | None, str
     provider = args.provider or (profile.provider if profile else "openai-compatible")
     model = args.model or (profile.model if profile else None)
     base_url = args.base_url or (profile.base_url if profile else None)
-    api_key_env = args.api_key_env or (profile.api_key_env if profile else "API_KEY")
+    api_key_env = args.api_key_env or (profile.api_key_env if profile else DEFAULT_API_KEY_ENV_NAME)
     return provider, model, base_url, api_key_env
 
 

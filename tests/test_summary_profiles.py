@@ -275,7 +275,7 @@ def test_wrong_ack_raises_before_the_profile_is_resolved(monkeypatch):
     """An invalid profile name must never precede, mask, or substitute for an
     ack failure. Pass both a wrong ack and a bad profile; the ack must win."""
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     from corpus_ingest_core.llm_provider import create_provider
@@ -292,7 +292,7 @@ def test_wrong_ack_raises_before_the_profile_is_resolved(monkeypatch):
 def _provider_with_captured_messages(monkeypatch, summary_profile):
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     provider = create_provider(
@@ -369,7 +369,7 @@ def test_unknown_profile_at_the_factory_raises_the_profile_error(monkeypatch):
     first — but it is the one new branch with no test, and the error type that
     escapes ``create_provider`` is not an ``LLMProviderConfigError``."""
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     from corpus_ingest_core.llm_provider import SEMANTIC_API_COST_ACK, create_provider

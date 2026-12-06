@@ -64,7 +64,7 @@ Local side-effect tools 預設 `confirm=false`，只回傳 dry-run action plan�
 I understand this may call an external LLM API, send transcript text outside this machine, and incur costs.
 ```
 
-文件與設定都不要放任何真實 API key。若需要 API key，請在本機環境變數中設定，例如 `OPENAI_API_KEY`；本專案不會把 API key 寫入 MCP response。
+文件與設定都不要放任何真實 API key。若需要 API key，請在本機環境變數 `API_KEY` 中設定（預設名稱；不會退回讀取 `OPENAI_API_KEY`，要用其他變數請以 `api_key_env` 明確傳入名稱）；本專案不會把 API key 寫入 MCP response。
 
 本專案產生的搜尋、mentions 與 summaries 不構成投資建議。
 

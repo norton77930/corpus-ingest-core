@@ -6,6 +6,7 @@ from typing import Any, Protocol
 import requests
 
 from .errors import LLMProviderConfigError, LLMProviderRequestError
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .summary_profiles import (
     DEFAULT_SUMMARY_PROFILE,
     SummaryProfile,
@@ -68,7 +69,7 @@ class OpenAICompatibleProvider:
         *,
         model: str | None = None,
         base_url: str | None = None,
-        api_key_env: str = "OPENAI_API_KEY",
+        api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
         reasoning_effort: str | None = None,
         read_timeout_seconds: int = 120,
         summary_profile: str = DEFAULT_SUMMARY_PROFILE,
@@ -183,7 +184,7 @@ def create_provider(
     *,
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = "OPENAI_API_KEY",
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     reasoning_effort: str | None = None,
     read_timeout_seconds: int = 120,
     api_cost_ack: str = "",

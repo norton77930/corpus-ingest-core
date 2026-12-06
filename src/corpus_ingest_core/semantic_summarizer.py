@@ -21,6 +21,7 @@ from .llm_provider import (
     create_provider,
     require_exact_api_cost_ack,
 )
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .models import SummaryAsset
 from .path_rename_retry import replace_with_retry
 from .storage import semantic_summary_asset_path
@@ -40,7 +41,7 @@ def semantic_summarize_episode(
     provider: str = "openai-compatible",
     model: str | None = None,
     base_url: str | None = None,
-    api_key_env: str = "OPENAI_API_KEY",
+    api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     reasoning_effort: str | None = None,
     read_timeout_seconds: int = 120,
     force: bool = False,

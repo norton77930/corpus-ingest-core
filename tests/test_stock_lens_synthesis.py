@@ -391,7 +391,7 @@ def test_stock_lens_synthesis_confirm_writes_json_and_markdown(monkeypatch, tmp_
     assert "raw transcript was not used" in markdown
     assert "今天聊到台積電" in prompt_text
     assert ".semantic.md" not in prompt_text
-    assert "OPENAI_API_KEY" not in json.dumps(payload, ensure_ascii=False)
+    assert "API_KEY" not in json.dumps(payload, ensure_ascii=False)
     assert not raw_path.exists()
 
 

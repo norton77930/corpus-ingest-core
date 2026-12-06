@@ -170,7 +170,7 @@ flowchart TD
 | 進入點 | `summarize_episode` | `semantic_summarize_episode` |
 | 方法 | 從 transcript segments 規則式抽取 | 對 transcript chunks 呼叫 OpenAI-compatible API |
 | 網路 | 不需要 | 會把逐字稿文字送出這台機器 |
-| 憑證 | 不需要 | 需要 API key,以及一段精確的成本確認字串 |
+| 憑證 | 不需要 | 需要 API key(預設從 `API_KEY` 讀取,除非明確傳入其他變數名稱),以及一段精確的成本確認字串 |
 | 可重現性 | 同樣輸入永遠得到同樣輸出 | 不可重現 |
 | 輸出檔 | `.md` | `.semantic.md` |
 

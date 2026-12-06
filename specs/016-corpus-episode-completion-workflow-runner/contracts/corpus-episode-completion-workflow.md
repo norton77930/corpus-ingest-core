@@ -25,6 +25,8 @@ def run_corpus_episode_completion_workflow(
     ...
 ```
 
+> 2026-12-05: the API key environment variable default is now `API_KEY`; pass `semantic_api_key_env="OPENAI_API_KEY"` explicitly to keep the old variable (see CHANGELOG).
+
 ### Request rules
 
 - `podcast_id` is one safe podcast component.

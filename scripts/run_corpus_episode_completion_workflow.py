@@ -23,6 +23,7 @@ from corpus_ingest_core.corpus_semantic_remediation_runner import (
     SEMANTIC_API_COST_ACK,
 )
 from corpus_ingest_core.local_env import DEFAULT_LOCAL_ENV_PATH, load_local_env
+from corpus_ingest_core.local_env_names import DEFAULT_API_KEY_ENV_NAME
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--semantic-provider", default="openai-compatible")
     parser.add_argument("--semantic-model")
     parser.add_argument("--semantic-base-url")
-    parser.add_argument("--semantic-api-key-env", default="OPENAI_API_KEY")
+    parser.add_argument("--semantic-api-key-env", default=DEFAULT_API_KEY_ENV_NAME)
     parser.add_argument("--semantic-chunk-seconds", type=int, default=600)
     parser.add_argument("--semantic-max-segments-per-chunk", type=int, default=120)
     return parser

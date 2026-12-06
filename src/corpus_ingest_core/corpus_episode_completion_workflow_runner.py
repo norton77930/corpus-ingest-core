@@ -23,6 +23,7 @@ from .corpus_semantic_remediation_runner import (
 )
 from .episode_claim import episode_writer_claimed
 from .errors import CorpusEpisodeCompletionWorkflowRunnerFailedError
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .models import (
     CorpusEpisodeCompletionWorkflowRunCounts,
     CorpusEpisodeCompletionWorkflowRunFilter,
@@ -104,7 +105,7 @@ def run_corpus_episode_completion_workflow(
     semantic_provider: str = "openai-compatible",
     semantic_model: str | None = None,
     semantic_base_url: str | None = None,
-    semantic_api_key_env: str = "OPENAI_API_KEY",
+    semantic_api_key_env: str = DEFAULT_API_KEY_ENV_NAME,
     semantic_chunk_seconds: int = 600,
     semantic_max_segments_per_chunk: int = 120,
     progress_callback: Callable[..., None] | None = None,

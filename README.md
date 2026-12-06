@@ -182,7 +182,7 @@ This is the central design decision, and it is not an implementation detail.
 | Entry point | `summarize_episode` | `semantic_summarize_episode` |
 | Method | rule-based extraction from transcript segments | OpenAI-compatible API over transcript chunks |
 | Network | none | sends transcript text off the machine |
-| Credentials | none | API key, plus an exact cost acknowledgement |
+| Credentials | none | API key (read from `API_KEY` unless you pass another variable name), plus an exact cost acknowledgement |
 | Reproducibility | same input, same output, forever | not reproducible |
 | Output file | `.md` | `.semantic.md` |
 
