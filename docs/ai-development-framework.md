@@ -10,7 +10,7 @@
 2. **`AGENTS.md`** — repo-level hard constraints。
 3. **`.specify/memory/constitution.md`** — 九大原則與 governance；supersedes conflicting local habits。
 4. **`docs/`** — 操作指引（本文件、`docs/agent-handoff.md`、`docs/verification-matrix.md`、ADRs）。
-5. **`specs/`** — feature-level 規格（`specs/README.md` 是 registry）。
+5. **`specs/`** — Spec Kit 時期的凍結規格紀錄（`specs/README.md` 是 registry）；新功能的 spec 在 issue tracker。
 6. **`tests/`** — 邊界的 executable record。文件與測試矛盾時，先判斷是文件 drift 還是測試 brittle，回報後再改，不得單方面改測試遷就文件。
 
 ## Model Role Expectations
@@ -23,20 +23,14 @@
 
 ## Feature Lifecycle
 
-新功能必須走 full Spec Kit flow：
-
-```text
-constitution -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> implement -> converge
-```
-
-`$speckit-taskstoissues` 只在需要 GitHub issue handoff 時使用。何時可以不走 full flow，見 `docs/architecture-decision-records/ADR-0006-spec-kit-governance.md`。
+新功能先在 issue tracker 寫出雙方同意的 spec，拆成 tickets，再逐一以 TDD 實作。`specs/` 不再新增 package。決策背景見 `docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md`。
 
 ## Definition of Ready（可以開始實作的條件）
 
 - 批准範圍明確：哪些檔案/行為可改、哪些明確不批准。
 - 變更已分類（見 Change Classification），對應的 targeted tests 已識別。
 - Working tree 乾淨（`git status --short`），preflight checks 通過。
-- 若涉及新功能：對應 spec package 存在或已批准直接處理。
+- 若涉及新功能：issue tracker 上有已同意的 spec，或已批准直接處理。
 - 若涉及 safety boundary：已取得人類批准。
 
 ## Definition of Done（可以宣稱完成的條件）
@@ -49,17 +43,16 @@ constitution -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> i
 
 ## Change Classification 與 Required Checks
 
-七種變更類型；每類的 targeted tests 以 `docs/verification-matrix.md` 的 Per-change-type 表為準（該表是 source of truth，本文件不重複維護清單）：
+六種變更類型；每類的 targeted tests 以 `docs/verification-matrix.md` 的 Per-change-type 表為準（該表是 source of truth，本文件不重複維護清單）：
 
 | 類型 | 定義 | 額外要求 |
 | --- | --- | --- |
-| docs-only | 只改 `docs/`、README、AGENTS.md 等文件 | 不改 runtime；docs-only phase 必須有 docs tests 鎖定指引（constitution 原則 IX） |
-| spec-only | 只改 `specs/`、`.specify/` | 不留 template residue（`test_spec_kit_backfill_docs.py` 會擋） |
+| docs-only | 只改 `docs/`、README、AGENTS.md 等文件 | 不改 runtime；文件中的 tool 計數與檔案路徑必須與 repo 一致 |
 | deterministic runtime | 改 `src/` 的 deterministic 行為 | TDD：先寫 targeted test；不改 public contracts 除非批准 |
 | MCP tool | 改 MCP tool 集合、參數或 envelope | tool 集合是 reviewed set（恰 35 個）；同步 registry guard、client setup、`docs/mcp-usage.md` 與 README tool 清單 |
 | LLM-facing | 改 LLM provider、prompt、ack、semantic pipeline | 不弱化 ack / no-leak / no-advice guards；不呼叫真實外部 API 測試 |
 | side-effect workflow | 改下載、轉錄、artifact 寫入、workflow 步驟 | 維持 dry-run first 與 manual cache rebuild |
-| safety-boundary | 改動 `docs/agent-handoff.md` 所列九條邊界之一 | **需人類批准**；評估 constitution 修訂；full pytest |
+| safety-boundary | 改動 `docs/agent-handoff.md` 所列邊界之一 | **需人類批准**；評估 constitution 修訂；full pytest |
 
 ## Patch Discipline
 
