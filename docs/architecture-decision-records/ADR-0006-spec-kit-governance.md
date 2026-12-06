@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted（constitution v1.0.0 Spec Kit Development Workflow、原則 IX）
+Superseded by [ADR-0007](ADR-0007-issue-tracker-specs.md)（2026-12-06）。原為 Accepted（constitution v1.0.0 Spec Kit Development Workflow、原則 IX）
 
 ## Context
 

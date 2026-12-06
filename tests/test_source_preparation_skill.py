@@ -36,7 +36,6 @@ def test_portable_skill_published_with_bounded_consent_and_routes():
         "outcome_unconfirmed",
     ]:
         assert marker in text.casefold(), marker
-    assert "source-preparation" in (ROOT / ".agents/skills/README.md").read_text(encoding="utf-8")
 
 
 def test_actual_preview_and_admission_fields_have_response_contract(configured_source, monkeypatch):

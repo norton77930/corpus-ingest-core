@@ -18,7 +18,7 @@ For historical context, 016 introduced 13 reviewed tools before 017 added the fo
 3. 本文件 — 邊界與 guard tests 的對應、known risks。
 4. `docs/ai-development-framework.md` — instruction hierarchy、change classification、Definition of Ready/Done、completion report 格式。
 5. `docs/verification-matrix.md` — 每種變更該跑哪些 targeted tests 與 full checks。
-6. `specs/README.md` — Spec Kit registry：umbrella spec 與 backfilled capability packages。
+6. `specs/README.md` — 凍結的 Spec Kit registry：umbrella spec 與各 capability package 的歷史紀錄。
 7. `docs/architecture.md` — 架構現況（Phase 6T 研究系統）。
 
 ## Source-of-Truth Files
@@ -26,7 +26,7 @@ For historical context, 016 introduced 13 reviewed tools before 017 added the fo
 | 主題 | Source of truth |
 | --- | --- |
 | Agent hard constraints | `AGENTS.md` |
-| 專案原則 / 安全邊界 | `.specify/memory/constitution.md`（v1.0.0） |
+| 專案原則 / 安全邊界 | `.specify/memory/constitution.md`（v1.2.0） |
 | 邊界的 executable record | `tests/`（尤其 Batch 2 guard tests，見下表） |
 | 驗證指令 | `docs/verification-matrix.md` |
 | 功能規格 | `specs/`（`specs/README.md` 是 registry） |
@@ -39,7 +39,7 @@ README.md 是 quick orientation 與 CLI 範例，不是 governance source。
 ## Implemented / Not Implemented
 
 - **已實作**：RSS episode listing、episode lookup、音檔下載、本機 faster-whisper 轉錄、transcript validation、deterministic extractive Markdown 摘要、opt-in LLM semantic summary pipeline、deterministic mention extraction、SQLite metadata cache / search、stdio MCP、loopback-only Streamable HTTP transport、research workflow orchestration、stock lens synthesis、external data boundary（local fixture only）。
-- **Corpus 已實作**：008–024，包括 014–023 既有 corpus/verified-report 路徑，以及 gap backlog（024 / Tool 21）；confirmed summary requires exact acknowledgement before profile/`.env`, deterministic review uses no LLM configuration, 018 atomically publishes an identity-validated digest bundle only after review passes, and 019 publishes the same bundle class for a named episode without LLM/ack when lineage already passes.
+- **Corpus 已實作**：008–024（之後的 025–063 見 `specs/README.md`），包括 014–023 既有 corpus/verified-report 路徑，以及 gap backlog（024 / Tool 21）；confirmed summary requires exact acknowledgement before profile/`.env`, deterministic review uses no LLM configuration, 018 atomically publishes an identity-validated digest bundle only after review passes, and 019 publishes the same bundle class for a named episode without LLM/ack when lineage already passes.
 - **未實作**：Web UI、排程、embedding、vector search、live market API（明確不批准，見邊界）。
 
 ## Non-Negotiable Boundaries
@@ -70,15 +70,10 @@ README.md 是 quick orientation 與 CLI 範例，不是 governance source。
 
 ## How to Start a New Feature
 
-新功能（runtime / MCP / LLM / side-effect）必須走 full Spec Kit flow：
+新功能（runtime / MCP / LLM / side-effect）先在 issue tracker 寫出雙方同意的 spec，拆成 tickets，再逐一以 TDD 實作。
 
-```text
-constitution -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> implement -> converge
-```
-
-- Feature package 放在 `specs/<feature>`（下一個可用編號見 `specs/README.md`）。
-- 對某個 package 跑 official scripts / skills 前，先設定 `SPECIFY_FEATURE_DIRECTORY`（見 `specs/README.md` 的 Official Spec Kit Layout and Active Feature Selection）。
-- 小型 docs/test 修正若由 user 提供 concrete plan，可直接處理，但仍必須遵守 constitution。詳見 `docs/architecture-decision-records/ADR-0006-spec-kit-governance.md`。
+- `specs/` 是 Spec Kit 時期的凍結紀錄，不再新增 package；本文件其餘提到 Spec Kit flow 的段落是歷史敘述。
+- 小型 docs/test 修正若由 user 提供 concrete plan，可直接處理，但仍必須遵守 constitution。詳見 `docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md`。
 
 ## How to Verify Changes
 
@@ -94,7 +89,7 @@ git diff --check
 
 ## When to Stop and Ask for Human Approval
 
-- 任何 safety-boundary 變更（上表九條之一）或 constitution 修訂。
+- 任何 safety-boundary 變更（上表任一條）或 constitution 修訂。
 - 新增 live provider、外部 API、依賴或大型架構變更。
 - 刪除或改寫歷史 artifacts / eval reports。
 - Key rotation / revocation：**human-only**，agent 不得代行。
@@ -240,10 +235,10 @@ modules read its structure:
 
 | Reader | Depends on |
 | --- | --- |
-| `semantic_review_artifact.py:143` | literal `## Chunk Summaries` |
-| `semantic_review_artifact.py:151` | `Summary mode: semantic-llm`, `Provider:`, `Model:`, `Transcript status:` |
-| `stock_lens_synthesis.py:494` | `re.split(r"(?im)^##\s+Chunk Summaries\s*$", …, maxsplit=1)` |
-| `verified_research_lineage.py:820` | `summary_mode == "semantic-llm"` |
+| `semantic_review_artifact.py` | literal `## Chunk Summaries` |
+| `semantic_review_artifact.py` | `Summary mode: semantic-llm`, `Provider:`, `Model:`, `Transcript status:` |
+| `stock_lens_synthesis.py` | `re.split(r"(?im)^##\s+Chunk Summaries\s*$", …, maxsplit=1)` |
+| `verified_research_lineage.py` | `summary_mode == "semantic-llm"` |
 
 A summary profile may change what the LLM is asked to produce and the body text
 under `## Summary Limitations`. It may not change a heading, the Metadata block, or
@@ -253,113 +248,18 @@ line can start with `#`.
 **gooaye's output is a pinned fixed point.** Every published verified research
 report descends from a semantic summary, so drifting the `finance` prompts by
 one character is a data-integrity event, not a style change.
-`tests/test_summary_profiles.py:31-68` hardcodes the prompt literals and
+`tests/test_summary_profiles.py` hardcodes the prompt literals and
 `tests/test_semantic_summarizer.py` pins the whole rendered document. If you
 change those tests to make them pass, you have caused the thing they exist to
 prevent.
 
-### 4. Candidate tasks
-
-Ordered by what the author of Spec 037 would pick up next. Each is
-independently shippable. **A, B, and D are spec-gated** — this repo runs
-Spec Kit (`specs/<nnn>-<name>/` with `spec.md`, `plan.md`, `tasks.md`,
-`checklists/`), and Specs 036 and 037 are the two best templates to imitate.
-
-#### Task A — `038`: the multi-document study guide *(highest value to the user)*
-
-**Why this one.** Spec 037 made a single semantic summary read as study
-material, and it works well. But the user's actual target has always been the
-hand-written sequence in `../prompt-engineering/output/`: `00_video_info.md`,
-`01_transcript_en.md`, `02_transcript_zh_tw.md`, `03_full_summary.md`,
-`04_learning_notes.md`, `05_prompt_examples.md`, `06_apply_to_my_workflow.md`,
-`07_final_study_guide.md`. Spec 036 Assumption 6 recorded that sequence as the
-**target, not something to redesign**.
-
-**What Spec 037 learned that constrains this.** The real learning-notes run
-disclosed in its own 不確定事項 section that its reusable-prompt examples were
-*reconstructed from spoken description, not quoted verbatim*. That is the
-honest behaviour, and it is also the reason `05_prompt_examples.md` and
-`06_apply_to_my_workflow.md` were held out of 037: they are workflow-specific
-derivations, not summarisation of a transcript. Forcing them into a
-summarisation prompt makes the model invent content the transcript does not
-contain, which the repo's evidence rule forbids. **A spec that treats all eight
-documents as one artifact family will produce fabrication in two of them.** The
-design question to answer first is which documents are evidence-bound and which
-are explicitly derivations, and whether derivations belong in this repo at all.
-
-**Scope.** New artifact family, new `corpus_index` families, new canonical-path
-rules, and a decision on whether translation (`02_transcript_zh_tw.md`) is in
-scope — Spec 037 explicitly excluded translation.
-
-#### Task B — `039`: YouTube as a third source, closing the `source_type` seam
-
-**Why together.** Spec 036 left a seam and named it precisely
-(`specs/036-x-video-corpus-ingestion/tasks.md:404-411`): `source_type` does not
-propagate through corpus index → remediation plan → runner. Today
-`corpus_remediation_plan.py` emits a "ready" audio action suggesting
-`scripts/download_episode.py` for an x-video episode with missing audio, and the
-seed's `has_audio_url=True` suppresses the "feed audio unavailable" blocker.
-Execution then fails soft with the source refusal. It is the first operational
-confusion an operator hits, and 036 called it **the seam the next source spec
-must close**. Adding a third source without closing it triples the confusion.
-
-**What is already reusable.** 036 proved the cheap route: `transcribe_episode`
-already accepts `audio_path`, which bypasses `download_audio` entirely, and uses
-its profile only for `language`. So a new source needs acquisition code and
-nothing else. `yt-dlp` is already a dependency and already handles YouTube.
-
-**Also in scope by necessity.** Divergent title provenance
-(`corpus_local_transcription_runner` passes no `title`, so re-transcribing writes
-a trio at `{ref}__{ref}.*` while the ingest flow derives paths from
-`seed.title`; `storage.find_transcript_asset_paths` then resolved the ambiguity
-by `sorted()[0]`). A third source makes this more likely, not less. SPEC063
-removed that function: the canonical transcript resolver is the only selector.
-
-#### Task C — clean up the `gb10` profile *(done)*
-
-Chose mark-unavailable over rename or silent repoint. Committed `gb10` keeps
-`model: GB10` plus `unavailable: true`; `load_llm_profile` raises
-`LLMProviderConfigError` and lists available profiles (`pro4500`). Operator
-docs and the architecture pin moved to `--llm-profile pro4500`. Isolated
-fixture YAMLs were left as `gb10`/`GB10`. Not spec-gated.
-
-#### Task D — `040`: MCP exposure for X ingestion (Tool 23) *(implemented in tree)*
-
-Spec 036 deliberately shipped Core plus a thin CLI and no MCP tool, on this
-repo's own precedent: Spec 004 built the stock lens Core and CLI, and exposure
-waited for Spec 035 as Tool 22. The registry count is pinned by the registry
-contract test and the docs-count consistency check — they move together.
-
-Spec 040 decided the envelope: preview keeps `"dry_run": true`, names
-`run_mode=preview`, and sets `network_read=true` /
-`network_read_scope=public_metadata_only`. Confirm persists a metadata-only
-run report. `XVideoIngestResult` now carries `run_mode` and
-`not_investment_advice`.
-
-#### Task E — `stock_lens_synthesis` profile gate *(done)*
-
-`generate_stock_lens_synthesis_report` now loads the podcast profile and refuses
-any `summary_profile` other than `finance` (and unknown podcast ids) before
-dry-run planning or provider construction. `run_research_workflow` applies the
-same helper when `include_stock_lens_synthesis=True`, so a learning-notes
-podcast cannot even plan that step. Deterministic stock lens, mentions,
-episode-intelligence, and industry-mapping still only read `display_name`;
-those remain a later gate if a fifth profile appears.
-
-#### Task 041 — YouTube ingest MCP (Tool 24) *(implemented in tree)*
-
-Append-only Tool 24 `ingest_youtube_video` copies the Spec 040 preview
-envelope (`dry_run` + `run_mode=preview` + `network_read`). Confirm wraps
-existing Spec 039 Core ingest and writes a metadata-only run report.
-Registry pin chain is 23→24. No Skill, no new dependency.
-
-### 5. Smaller recorded follow-ups
+### 4. Smaller recorded follow-ups
 
 Genuine but not worth a spec on their own. Full context in
 `specs/037-semantic-summary-profiles/tasks.md` and
 `specs/036-x-video-corpus-ingestion/tasks.md`.
 
-- The default profile literal is duplicated: `models.py:22` hardcodes
+- The default profile literal is duplicated: `models.py` hardcodes
   `"finance"` while `summary_profiles.py:21` defines `DEFAULT_SUMMARY_PROFILE`.
   Left as-is to keep `models.py` dependency-free.
 - `source_type` is not validated at load (`config.py:87` accepts any string;
@@ -377,7 +277,7 @@ Genuine but not worth a spec on their own. Full context in
   path. Injective for valid X handles, but a handle rename splits one account
   across two podcast ids forever. Accepted knowingly.
 
-### 6. How this repo expects you to work
+### 5. How this repo expects you to work
 
 Read `.specify/memory/constitution.md` — nine numbered principles, and plans are
 expected to state explicitly how they satisfy each. The ones that most often
@@ -410,46 +310,3 @@ shipped.
 concern (`corpus_index` never imports `config`) — the claim was tested anyway by
 stashing the change and regenerating with pre-change code, because a claim
 defended by argument is not evidence. Do that.
-
-### 7. Immediate next action
-
-A–E, 040, 041, and 042 are on `main`. Spec 042 is the separate
-`workflow_derivation` family (`05`/`06`); it is not mixed into 038.
-Both of the options this line used to name are now done: Tool 24's live
-YouTube confirm is recorded in spec 039's Live Confirm Record, and spec 043
-exposed 042 as Tool 25. What is left is in Known Risks above.
-
-
-## SPEC 045: Learning workflow Skills
-
-Use `study-guide-bundle` for a named episode with an existing learning-notes semantic summary; use `workflow-derivation-bundle` for an existing lecture and the configured default operator-workflow context. These are independent requests: preview, explain, wait for explicit approval, confirm once, report and stop. Neither Skill fills missing sources or starts the other operation automatically. Existing tool registry and Core behavior are unchanged.
-
-Generation requires the user's exact API-cost acknowledgement after preview. Lecture reuse/cover-only and complete derivation-pair reuse pass an empty acknowledgement, even if one exists in conversation history. Every successful confirm writes run reports, including reuse. A preview is not a digest pin; state is recomputed on confirm, and a no-cost plan that becomes generation must stop on refusal without retry.
-
-SPEC 046: Tool 25 refuses pre-existing recovery entries and unsafe local paths before preview/reuse/generation; force never overrides refusal. It preserves all regular non-pair file bytes and maps MCP failures to fixed safe messages. Distinct errors identify rollback failure, published cleanup/report failure and reused report failure. Only this attempt owns its rollback/cleanup; no automatic recovery of old entries or agent retry. Writers must be serialized; publication is not crash-durable, race-proof or one artifact/report transaction.
-
-Validation is offline: static instruction contracts, actual-backend characterization and synthetic conversation oracles. These do not prove live agent compliance. No CLI/terminal/filesystem fallback, automatic cache rebuild, installation or deployment is performed.
-
-Tool28 `inspect_workflow_derivation_lineage` appends an offline explicit-episode lineage query. Tool25 now declares separate metadata_writes for its owned generation receipt; ship with the updated derivation Skill. Tool27 still reports presence/reuse only. Legacy untracked/custom not_evaluated results do not authorize regeneration. See SPEC048 contract.
-
-Tool29 `inspect_study_guide_lineage(podcast_id, episode_ref)` adds an offline read-only comparison of lecture03/04/07 against its recorded semantic summary. Tool26 generation declares separate `metadata_writes` for `study_guide.lineage.json`; ship with the updated study-guide Skill. Cover-only/reuse preserve provenance or legacy absence. No summary-to-transcript freshness claim; Tool27/28 behavior stays unchanged. See SPEC049.
-
-Tool30 `inspect_learning_bundle_recovery(podcast_id, episode_ref)` provides offline, read-only recovery diagnosis for five fixed bundle locations and both lineage records. Recovery entries and uncertain publication require manual review; no cleanup, repair, latest-winner or source-freshness claim. Tools1-29 and Skills retain their behavior. See SPEC050 and docs/api.md.
-
-Tool31 `inspect_learning_workflow_status(podcast_id, episode_ref)` provides a single offline read-only overview of Tools27-30:progress, both lineage scopes and recovery. Recovery gates further diagnostics; legacy/custom/stale observations retain distinct attention reasons. No executable suggested_call, action authorization or end-to-end freshness claim. Existing30 tool contracts/Skills remain unchanged. See SPEC051 and docs/api.md.
-
-Tool32 `advance_learning_workflow` previews and confirms one explicit-episode learning action with metadata action/plan binding; no automatic chain or repair. See docs/api.md and SPEC052. Existing Tools1-31 retain their contracts.
-
-
-## SPEC 053: Unified learning entry Skill
-
-Use `learning-workflow-advance` when asking for the next learning step of one explicit podcast/episode. It binds only Tool32 `advance_learning_workflow`: one zero-write/offline preview, disclose artifact/reuse/lineage/report plans and costs, wait for fresh cycle approval and exact cost text for generation, confirm once, report and stop. Cover sends empty acknowledgement; complete/blocked states never confirm. Returned action/plan_id are approval bindings, not content snapshots or locks. Missing tools, drift, malformed replies and failures stop without fallback, retries or automatic next action/cache rebuild.
-
-Example: request one learning step for a named podcast and episode; review the returned action/files/cost, then approve this cycle. Existing explicitly selected study-guide/derivation Skills remain independent. No full-chain/batch/repair/force operation is added. Portable Skill and response reference must be loaded by the agent host manually when needed; no installation or live client compliance guarantee. Evidence is offline instruction contracts, labelled dialogue oracles, temporary fake-provider backend checks and read-only synthetic pressure/review.
-
-
-SPEC054 adds Tool33 `prepare_learning_source` and Tool34 `inspect_source_preparation_job`. For Windows background preparation, use an already independently managed loopback HTTP MCP host; stdio new submissions report `worker_host_incompatible`. See [source preparation](api.md#source-preparation-jobs-tools-3334). No host policy, service deployment or Skill installation is performed automatically.
-
-SPEC055 adds optional per-source preparation_transcription model/device/compute_type. Preview and recorded status distinguish configured/approved transcription from recorded actual_transcription; missing historical evidence stays null. Settings bind approval and worker execution; GPU refusal cannot trigger fallback. Existing completed transcripts are never regenerated automatically. Ship the updated source-preparation Skill and response reference together. See [local configuration and validation](../specs/055-source-preparation-transcription-settings/quickstart.md).
-
-SPEC056 adds read-only Tool35 `query_source_content` and source-content-qa Skill for prepared RSS/YouTube/X timed evidence/notes. No cache prerequisite, preparation, repository provider or publication. Host model privacy/billing applies. See [Tool35](api.md#prepared-source-content-query-tool-35); actual Hermes acceptance is separate.

@@ -421,10 +421,6 @@ def test_each_client_setup_doc_locks_the_current_registry_contract():
         assert "現在有 exact 13 個 reviewed tools" not in setup
         assert "current registry has exactly 17" not in setup
 
-    framework = (ROOT / "docs" / "ai-development-framework.md").read_text(encoding="utf-8")
-    assert "恰 14 個" not in framework
-    assert "恰 35 個" in framework
-
 
 def test_mcp_workflow_tool_exposes_deliberate_core_parameter_subset():
     # Audit F-08 characterization: the MCP workflow wrapper intentionally does

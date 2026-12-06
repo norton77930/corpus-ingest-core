@@ -4,8 +4,8 @@ Thanks for looking. This is a working research project, not a product with a
 support team, so the most useful thing this document can do is tell you where
 the tripwires are before you hit one.
 
-Read [`AGENTS.md`](AGENTS.md) too. Its Engineering Rules are authoritative and
-apply to humans and agents alike; everything here is compatible with it.
+Read [`AGENTS.md`](AGENTS.md) too. Its rules apply to humans and agents alike;
+everything here is compatible with it.
 
 Participation is governed by the
 [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -99,15 +99,14 @@ will not be merged regardless of how good the code is.
 
 ## Feature work
 
-New features go through Spec Kit before implementation, not after:
+New features start from a spec agreed in the issue tracker before
+implementation, not after. Break the spec into tickets and implement each one
+test-first.
 
-```text
-constitution -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> implement -> converge
-```
-
-Packages live in `specs/<nnn>-<name>/`; [`specs/README.md`](specs/README.md) is
-the registry and explains how to select one. Set `SPECIFY_FEATURE_DIRECTORY`
-explicitly — the repo does not pin a single active feature.
+`specs/` is a frozen record of the features built under Spec Kit;
+[`specs/README.md`](specs/README.md) is its registry. Do not add packages to it.
+[ADR-0007](docs/architecture-decision-records/ADR-0007-issue-tracker-specs.md)
+records why.
 
 For a bug fix or a small correction, skip all of that and open a pull request.
 

@@ -11,7 +11,8 @@
 | [ADR-0003](ADR-0003-no-investment-advice-boundary.md) | No investment advice | VI. No Investment Advice |
 | [ADR-0004](ADR-0004-source-of-truth-vs-cache.md) | Artifacts 是 source of truth，cache 是 derived | I. Local Artifacts and Evidence Traceability、VIII. Manual Cache Rebuild |
 | [ADR-0005](ADR-0005-llm-input-output-boundary.md) | LLM input/output boundary 與 exact ack | IV. LLM Opt-In and Secret Boundary、V. Evidence Separation |
-| [ADR-0006](ADR-0006-spec-kit-governance.md) | Spec Kit governance 與 full flow 適用範圍 | Spec Kit Development Workflow、IX. TDD and Verification Gates |
+| [ADR-0006](ADR-0006-spec-kit-governance.md) | Spec Kit governance 與 full flow 適用範圍（Superseded by ADR-0007） | Spec Kit Development Workflow、IX. TDD and Verification Gates |
+| [ADR-0007](ADR-0007-issue-tracker-specs.md) | Spec 放 issue tracker，`specs/` 凍結 | 取代 Spec Kit Development Workflow |
 
 ## 修訂規則
 

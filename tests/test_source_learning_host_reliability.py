@@ -215,23 +215,6 @@ def test_all_skill_descriptions_fit_host_budget_and_entry_route_is_visible():
         "x-video-ingest": ("X", "ingest", "preview"),
         "youtube-video-ingest": ("YouTube", "ingest", "preview"),
     }
-    purposes.update(
-        {
-            f"speckit-{name}": ("Spec Kit", term)
-            for name, term in {
-                "analyze": "consistency",
-                "checklist": "checklist",
-                "clarify": "clarify",
-                "constitution": "principles",
-                "converge": "unbuilt",
-                "implement": "execute",
-                "plan": "technical",
-                "specify": "requirements",
-                "tasks": "tasks",
-                "taskstoissues": "GitHub issues",
-            }.items()
-        }
-    )
     too_long = []
     for path in sorted(SKILLS.glob("*/SKILL.md")):
         description, rendered = visible_description(path)
