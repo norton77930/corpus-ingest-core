@@ -9,7 +9,7 @@ def test_loads_registered_profiles_from_yaml():
 
     profiles = load_podcast_profiles(Path("config/podcasts.yaml"))
 
-    assert set(profiles) == {"gooaye", "x-raytar"}
+    assert set(profiles) == {"gooaye", "x-raytar", "yt-aidotengineer"}
 
     # The RSS profile must be untouched by Spec 036's source_type addition.
     profile = profiles["gooaye"]
