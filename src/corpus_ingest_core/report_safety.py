@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-API_KEY_LIKE_PATTERN = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}", re.IGNORECASE)
+API_KEY_LIKE_PATTERN = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}")
 _PRIVATE_KEY_PATTERN = re.compile(r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE)
 _CREDENTIAL_ASSIGNMENT_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_-])(?:['\"])?(?:aws_secret_access_key|aws_access_key_id|api[_-]?key|"
