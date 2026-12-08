@@ -12,3 +12,9 @@ podcasts:
     language: en
     # 內容是 AI 教學，不是財經；摘要形狀因此與來源型別分開設定。
     summary_profile: learning-notes
+  # YouTube 頻道 AI Engineer 的演講影片；episode_ref 是影片 id。
+  yt-aidotengineer:
+    display_name: "AI Engineer (YouTube)"
+    source_type: yt-video
+    language: en
+    summary_profile: learning-notes
