@@ -290,7 +290,7 @@ def _normalize_segments(segments: list[Any], problems: list[str]) -> list[_Norma
             end = float(segment["end"])
             raw_text = segment.get("text", "")
             text = ("" if raw_text is None else str(raw_text)).strip()
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             problems.append(f"segment {index} 缺少可解析 start/end/text。")
             continue
         if start < 0 or end < 0 or end < start:
@@ -307,7 +307,7 @@ def _normalize_segments(segments: list[Any], problems: list[str]) -> list[_Norma
 def _text_length(path: Path) -> int:
     try:
         return len(path.read_text(encoding="utf-8"))
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return 0
 
 
@@ -316,7 +316,8 @@ def _add_rendering_mismatch_warnings(paths, segments: list[_NormalizedSegment], 
 
     Line endings are normalised on both sides: ``write_text`` writes CRLF on
     Windows and LF elsewhere, so a pure CRLF/LF difference is not a mismatch. A
-    file that cannot be read or decoded gets no warning here. A timestamp the
+    file that cannot be read gets no warning here; one that is not valid UTF-8
+    gets its own warning instead of a mismatch. A timestamp the
     SRT cannot render (NaN, Infinity, or a value that overflows in milliseconds)
     skips the SRT comparison only; the TXT uses no timestamps.
     """
@@ -327,7 +328,11 @@ def _add_rendering_mismatch_warnings(paths, segments: list[_NormalizedSegment], 
     except (ValueError, OverflowError):
         pass
     for label, path, expected in expected_outputs:
-        actual = _read_normalized_text(path)
+        try:
+            actual = _read_normalized_text(path)
+        except UnicodeDecodeError:
+            warnings.append(f"transcript {label} is not valid UTF-8: {path.name}")
+            continue
         if actual is not None and actual != _normalize_line_endings(expected):
             warnings.append(f"transcript {label} does not match the JSON segments: {path.name}")
 
@@ -335,7 +340,7 @@ def _add_rendering_mismatch_warnings(paths, segments: list[_NormalizedSegment], 
 def _read_normalized_text(path: Path) -> str | None:
     try:
         return _normalize_line_endings(path.read_bytes().decode("utf-8"))
-    except (OSError, UnicodeDecodeError):
+    except OSError:
         return None
 
 

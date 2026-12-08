@@ -20,7 +20,7 @@ from corpus_ingest_core import (
 _CASES = [
     pytest.param("sk-test-secret尾", True, id="cjk-after"),
     pytest.param("前sk-test-secret-value", True, id="cjk-before"),
-    pytest.param("SK-ABCDEFGH1", True, id="upper-case"),
+    pytest.param("SK-ABCDEFGH1", False, id="upper-case"),
     pytest.param("risk" + "-management", False, id="inside-word"),
     pytest.param("sk-abc", False, id="too-short"),
 ]
@@ -79,3 +79,39 @@ def test_other_modules_use_the_report_safety_pattern_object(module, old_name):
     assert module.API_KEY_LIKE_PATTERN is report_safety.API_KEY_LIKE_PATTERN
     assert not hasattr(module, old_name)
     assert "sk-[" not in Path(module.__file__).read_text(encoding="utf-8")
+
+
+# Issue #44: only the lower-case prefix is a key. Upper-case SK- is a company
+# name prefix (SK-Innovation, SK-Hynix). Realistic keys are assembled so no
+# key-like literal appears in this source file.
+_COMPANY_CASES = [
+    pytest.param("SK-Innovation", id="innovation"),
+    pytest.param("SK-Hynix", id="hynix"),
+    pytest.param("SK-Hynix-America", id="hynix-long"),
+    pytest.param("Sk-Telecom", id="mixed-case"),
+    pytest.param("sK-Biopharmaceuticals", id="mixed-case-2"),
+]
+_REAL_KEY_CASES = [
+    pytest.param("sk-" + "proj-" + "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4zA7bC0dE", id="proj-style"),
+    pytest.param("sk-" + "ant-" + "api03-Zy9xWv8uTs7rQp6oNm5lKj4iHg3fEd2cBa1", id="ant-style"),
+]
+
+
+@pytest.mark.parametrize("detects", _PATHS)
+@pytest.mark.parametrize("text", _COMPANY_CASES)
+def test_upper_case_sk_company_names_are_not_keys_on_every_path(detects, text):
+    assert detects(text) is False
+
+
+@pytest.mark.parametrize("detects", _PATHS)
+@pytest.mark.parametrize("text", _REAL_KEY_CASES)
+def test_realistic_lower_case_keys_are_still_detected_on_every_path(detects, text):
+    assert detects(text) is True
+
+
+def test_upper_case_company_sentence_is_neither_flagged_nor_redacted():
+    sentence = "SK-Innovation and SK-Hynix both reported results."
+
+    assert not report_safety.API_KEY_LIKE_PATTERN.search(sentence)
+    assert report_safety.safe_text(sentence) == sentence
+    assert report_safety.API_KEY_LIKE_PATTERN.sub("[redacted-secret]", sentence) == sentence

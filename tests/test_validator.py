@@ -146,6 +146,36 @@ def test_validate_transcript_corrupt_when_json_invalid(monkeypatch, tmp_path):
     assert any("JSON" in problem for problem in result.problems)
 
 
+@pytest.mark.parametrize("label", ["TXT", "SRT"])
+def test_validate_transcript_reports_non_utf8_output_instead_of_raising(monkeypatch, tmp_path, label):
+    from corpus_ingest_core.validator import validate_transcript
+
+    paths = _write_transcript(monkeypatch, tmp_path)
+    broken = paths.text_path if label == "TXT" else paths.srt_path
+    broken.write_bytes(b"\xff\xfe\x80 not utf-8")
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.valid is False
+    assert any(f"{label} is not valid UTF-8: {broken.name}" in warning for warning in result.warnings)
+
+
+def test_validate_transcript_reports_integer_timestamp_that_overflows_float(monkeypatch, tmp_path):
+    from corpus_ingest_core.validator import validate_transcript
+
+    _write_transcript(
+        monkeypatch,
+        tmp_path,
+        segments=[{"id": 1, "start": 0.0, "end": 10**400, "text": "too long"}],
+    )
+
+    result = validate_transcript("gooaye", "EP672")
+
+    assert result.valid is False
+    assert result.status == "corrupt"
+    assert any("segment 1" in problem for problem in result.problems)
+
+
 def test_validate_transcript_empty_when_segments_empty(monkeypatch, tmp_path):
     from corpus_ingest_core.validator import validate_transcript
 
