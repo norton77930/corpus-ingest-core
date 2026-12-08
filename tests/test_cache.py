@@ -336,6 +336,56 @@ def test_rebuild_cache_skips_ambiguous_transcript_and_indexes_the_rest(monkeypat
     assert any("gooaye/EPX" in problem and "ambiguous" in problem for problem in result.problems)
 
 
+def test_rebuild_cache_skips_episode_with_infinite_timestamp_and_indexes_the_rest(monkeypatch, tmp_path):
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_transcript(
+        monkeypatch,
+        tmp_path,
+        episode_ref="EP1",
+        title="Infinite",
+        json_text=(
+            '{"podcast_id": "gooaye", "episode_ref": "EP1", "title": "Infinite", "segment_count": 1,'
+            ' "segments": [{"id": 1, "start": 1.0, "end": Infinity, "text": "never ends"}]}'
+        ),
+    )
+    _write_transcript(monkeypatch, tmp_path, episode_ref="EP200", title="EP200 title")
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(podcast_id="gooaye", force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed_refs = {row[0] for row in connection.execute("select episode_ref from episodes")}
+        segment_refs = {row[0] for row in connection.execute("select distinct episode_ref from transcript_segments")}
+    assert "EP200" in indexed_refs
+    assert segment_refs == {"EP200"}
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 1
+    assert any("無法索引" in problem for problem in result.problems)
+
+
+def test_rebuild_cache_skips_non_slug_podcast_directory_and_indexes_the_rest(monkeypatch, tmp_path):
+    from corpus_ingest_core import storage
+    from corpus_ingest_core.cache import rebuild_cache
+
+    _write_transcript(monkeypatch, tmp_path)
+    bad_dir = storage.TRANSCRIPTS_DIR / "Bad Podcast!"
+    bad_dir.mkdir(parents=True)
+    # Identity matches the directory name, so resolution reaches storage._safe_slug.
+    bad_payload = {"podcast_id": "Bad Podcast!", "episode_ref": "EP1", "title": "title", "segments": []}
+    (bad_dir / "EP1__title.json").write_text(json.dumps(bad_payload), encoding="utf-8")
+    db_path = tmp_path / "cache.sqlite3"
+
+    result = rebuild_cache(force=True, db_path=db_path)
+
+    with sqlite3.connect(db_path) as connection:
+        indexed = {tuple(row) for row in connection.execute("select podcast_id, episode_ref from episodes")}
+    assert ("gooaye", "EP672") in indexed
+    assert result.indexed_episode_count == 1
+    assert result.skipped_episode_count == 1
+    assert result.problems
+
+
 def _read_episode_row(db_path, episode_ref):
     with sqlite3.connect(db_path) as connection:
         connection.row_factory = sqlite3.Row

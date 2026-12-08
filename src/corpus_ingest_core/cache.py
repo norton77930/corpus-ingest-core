@@ -175,7 +175,7 @@ def _index_episode(
             title = _optional_text(transcript_payload.get("title")) or episode_ref
             segments = _normalize_segments(transcript_payload.get("segments", []))
             transcript_segment_count = len(segments)
-        except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        except (OSError, json.JSONDecodeError, ValueError, TypeError, OverflowError) as exc:
             problems.append(f"transcript JSON 無法索引：{exc}")
             segments = []
             transcript_segment_count = 0
