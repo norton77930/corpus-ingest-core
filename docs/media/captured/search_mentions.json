@@ -1,0 +1,40 @@
+{
+  "tool": "search_mentions",
+  "arguments": {
+    "query": "GPU",
+    "podcast_id": "sample",
+    "mention_type": "industry",
+    "limit": 2
+  },
+  "response": {
+    "ok": true,
+    "data": [
+      {
+        "podcast_id": "sample",
+        "episode_ref": "SAMPLE-001",
+        "title": "Harbour Robotics and the GPU hour",
+        "mention_type": "industry",
+        "text": "GPU",
+        "normalized_text": "gpu",
+        "count": 3,
+        "evidence_timestamp": "[00:00:56 - 00:01:16]",
+        "evidence_text": "On-device means no round trip to a rented server, and that changes what a GPU hour is worth to a company like Harbour Robotics.",
+        "highlighted_text": "On-device means no round trip to a rented server, and that changes what a [[GPU]] hour is worth to a company like Harbour Robotics.",
+        "search_mode": "like"
+      },
+      {
+        "podcast_id": "sample",
+        "episode_ref": "SAMPLE-001",
+        "title": "Harbour Robotics and the GPU hour",
+        "mention_type": "industry",
+        "text": "GPU",
+        "normalized_text": "gpu",
+        "count": 3,
+        "evidence_timestamp": "[00:01:16 - 00:01:39]",
+        "evidence_text": "Let us put an imaginary number on it. In this made-up market a rented GPU hour costs forty-one dollars.",
+        "highlighted_text": "Let us put an imaginary number on it. In this made-up market a rented [[GPU]] hour costs forty-one dollars.",
+        "search_mode": "like"
+      }
+    ]
+  }
+}

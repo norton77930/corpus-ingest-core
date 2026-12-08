@@ -1,0 +1,61 @@
+{
+  "tool": "search_transcripts",
+  "arguments": {
+    "query": "harbour",
+    "podcast_id": "sample",
+    "limit": 3
+  },
+  "response": {
+    "ok": true,
+    "data": [
+      {
+        "podcast_id": "sample",
+        "episode_ref": "SAMPLE-001",
+        "title": "Harbour Robotics and the GPU hour",
+        "segment_id": "16",
+        "start": 391.5,
+        "end": 434.0,
+        "timestamp": "[00:06:31 - 00:07:14]",
+        "text": "For Harbour Robotics that matters, because in this story their charging fleet runs overnight.",
+        "matched_text": "Harbour",
+        "highlighted_text": "For [[Harbour]] Robotics that matters, because in this story their charging fleet runs overnight.",
+        "context_before": null,
+        "context_after": null,
+        "search_mode": "fts",
+        "score": -1.5810093676815238
+      },
+      {
+        "podcast_id": "sample",
+        "episode_ref": "SAMPLE-001",
+        "title": "Harbour Robotics and the GPU hour",
+        "segment_id": "7",
+        "start": 99.0,
+        "end": 123.5,
+        "timestamp": "[00:01:39 - 00:02:03]",
+        "text": "Harbour Robotics says it burned eleven thousand GPU hours last quarter training its grasp model.",
+        "matched_text": "Harbour",
+        "highlighted_text": "[[Harbour]] Robotics says it burned eleven thousand GPU hours last quarter training its grasp model.",
+        "context_before": null,
+        "context_after": null,
+        "search_mode": "fts",
+        "score": -1.542555118072884
+      },
+      {
+        "podcast_id": "sample",
+        "episode_ref": "SAMPLE-002",
+        "title": "Northwind Logistics and the CPI print",
+        "segment_id": "9",
+        "start": 173.0,
+        "end": 205.5,
+        "timestamp": "[00:02:53 - 00:03:25]",
+        "text": "Harbour Robotics turns up here too, because Northwind Logistics is a fictional customer of theirs.",
+        "matched_text": "Harbour",
+        "highlighted_text": "[[Harbour]] Robotics turns up here too, because Northwind Logistics is a fictional customer of theirs.",
+        "context_before": null,
+        "context_after": null,
+        "search_mode": "fts",
+        "score": -1.542555118072884
+      }
+    ]
+  }
+}

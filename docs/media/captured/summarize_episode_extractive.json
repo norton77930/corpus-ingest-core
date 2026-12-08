@@ -1,0 +1,32 @@
+{
+  "tool": "summarize_episode_extractive",
+  "arguments": {
+    "podcast_id": "sample",
+    "episode_ref": "SAMPLE-001"
+  },
+  "response": {
+    "ok": true,
+    "dry_run": true,
+    "requires_confirmation": true,
+    "tool": "summarize_episode_extractive",
+    "action": "Read existing transcript artifacts and write deterministic extractive summary markdown.",
+    "inputs": {
+      "podcast_id": "sample",
+      "episode_ref": "SAMPLE-001",
+      "force": false,
+      "allow_partial": false,
+      "max_quotes": 10,
+      "window_seconds": 300
+    },
+    "writes": [
+      "data/summaries/sample/..."
+    ],
+    "risks": [
+      "Writes summary artifact under data/summaries",
+      "Does not call external LLM APIs",
+      "May overwrite summary when force=true",
+      "Cache may be stale after completion; run rebuild_cache manually"
+    ],
+    "next_step": "Call this tool again with confirm=true to execute."
+  }
+}

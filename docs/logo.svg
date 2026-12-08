@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Corpus Ingestion Core logo">
+  <rect x="4" y="4" width="112" height="112" rx="26" fill="#16181d"/>
+  <g fill="#2ea44f">
+    <rect x="21" y="52" width="8" height="16" rx="4"/>
+    <rect x="35" y="40" width="8" height="40" rx="4"/>
+    <rect x="49" y="28" width="8" height="64" rx="4"/>
+    <rect x="77" y="36" width="8" height="48" rx="4"/>
+    <rect x="91" y="48" width="8" height="24" rx="4"/>
+  </g>
+  <rect x="62" y="18" width="3" height="84" rx="1.5" fill="#ffffff"/>
+  <path d="M65 18 H81 L76 25 L81 32 H65 Z" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,50 @@
+{
+  "tool": "semantic_summarize_episode",
+  "arguments": {
+    "podcast_id": "sample",
+    "episode_ref": "SAMPLE-001"
+  },
+  "response": {
+    "ok": true,
+    "dry_run": true,
+    "requires_confirmation": true,
+    "tool": "semantic_summarize_episode",
+    "action": "Generate semantic LLM summary from an existing transcript.",
+    "inputs": {
+      "podcast_id": "sample",
+      "episode_ref": "SAMPLE-001",
+      "provider": "openai-compatible",
+      "model": null,
+      "base_url_configured": false,
+      "api_key_env": "API_KEY",
+      "api_key_env_configured": false,
+      "force": false,
+      "chunk_seconds": 600,
+      "max_segments_per_chunk": 120,
+      "allow_partial": false
+    },
+    "writes": [
+      "data/summaries/sample/SAMPLE-001__{safe_title_slug}.semantic.md"
+    ],
+    "risks": [
+      "Calls an external LLM API",
+      "May incur API costs",
+      "Sends transcript text outside this machine",
+      "May take time for long transcripts",
+      "May overwrite semantic summary when force=true",
+      "Does not provide financial advice"
+    ],
+    "next_step": "Call this tool again with confirm=true and the exact api_cost_ack string to execute.",
+    "requires_api_cost_ack": true,
+    "required_acknowledgement": "I understand this may call an external LLM API, send transcript text outside this machine, and incur costs.",
+    "transcript_validation": {
+      "status": "valid",
+      "valid": true,
+      "segment_count": 22,
+      "last_segment_end_seconds": 722.5,
+      "problems": [],
+      "warnings": [],
+      "estimated_chunk_count": 2
+    }
+  }
+}
