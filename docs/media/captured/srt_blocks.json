@@ -1,0 +1,234 @@
+{
+  "SAMPLE-001": [
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "1",
+      "timing": "00:00:00,000 --> 00:00:09,000",
+      "text": "Welcome to The Synthetic Signal. Everything in this feed is invented: the companies, the numbers, the hosts, and this warning."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "2",
+      "timing": "00:00:09,000 --> 00:00:21,000",
+      "text": "I am Ada Kestrel, and across the desk is Milo Vance. Neither of us exists, and none of this is investment advice."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "3",
+      "timing": "00:00:21,000 --> 00:00:37,500",
+      "text": "Today we are talking about Harbour Robotics, a fictional company that builds picking arms for fictional warehouses."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "4",
+      "timing": "00:00:37,500 --> 00:00:56,000",
+      "text": "Harbour Robotics published an invented quarterly note last week, claiming its arms now run their models entirely on-device."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "5",
+      "timing": "00:00:56,000 --> 00:01:16,500",
+      "text": "On-device means no round trip to a rented server, and that changes what a GPU hour is worth to a company like Harbour Robotics."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "6",
+      "timing": "00:01:16,500 --> 00:01:39,000",
+      "text": "Let us put an imaginary number on it. In this made-up market a rented GPU hour costs forty-one dollars."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "7",
+      "timing": "00:01:39,000 --> 00:02:03,500",
+      "text": "Harbour Robotics says it burned eleven thousand GPU hours last quarter training its grasp model."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "8",
+      "timing": "00:02:03,500 --> 00:02:30,000",
+      "text": "That is an invented four hundred and fifty-one thousand dollars, which is an invented rounding error for an invented company."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "9",
+      "timing": "00:02:30,000 --> 00:02:58,500",
+      "text": "The interesting part is not the bill. It is that they moved the AI workload off rented capacity and onto hardware they own."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "10",
+      "timing": "00:02:58,500 --> 00:03:29,000",
+      "text": "Northwind Logistics, another company we made up, went the other way and rents every hour it uses."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "11",
+      "timing": "00:03:29,000 --> 00:04:01,500",
+      "text": "Northwind Logistics runs roughly six hundred fictional trucks and leases all of its AI capacity by the hour."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "12",
+      "timing": "00:04:01,500 --> 00:04:36,000",
+      "text": "Which approach is better? We do not know. This show does not exist, so we are not going to pretend to know."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "13",
+      "timing": "00:04:36,000 --> 00:05:12,500",
+      "text": "What we can do is leave a timestamp on every sentence, so you can check what was actually said instead of what you remember."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "14",
+      "timing": "00:05:12,500 --> 00:05:51,000",
+      "text": "After the break: Meridian Grid, a fictional utility that nobody should model anything on."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "15",
+      "timing": "00:05:51,000 --> 00:06:31,500",
+      "text": "Meridian Grid announced an invented tariff change that lifts the price of overnight power by nine percent."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "16",
+      "timing": "00:06:31,500 --> 00:07:14,000",
+      "text": "For Harbour Robotics that matters, because in this story their charging fleet runs overnight."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "17",
+      "timing": "00:07:14,000 --> 00:07:58,500",
+      "text": "It is a second-order effect, and it only shows up if you can search a transcript instead of trusting your memory of it."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "18",
+      "timing": "00:07:58,500 --> 00:08:45,000",
+      "text": "Milo, if you had to summarise the fictional quarter in one line, what would it be?"
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "19",
+      "timing": "00:08:45,000 --> 00:09:33,500",
+      "text": "Harbour Robotics bought certainty, Northwind Logistics bought flexibility, and Meridian Grid quietly repriced both of them."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "20",
+      "timing": "00:09:33,500 --> 00:10:24,000",
+      "text": "None of which happened. We are a test fixture with a microphone."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "21",
+      "timing": "00:10:24,000 --> 00:11:16,000",
+      "text": "That is the whole point of this sample corpus: search it, cite it, and remember that every word was written for a demo."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-001__Harbour_Robotics_and_the_GPU_hour.srt",
+      "index": "22",
+      "timing": "00:11:16,000 --> 00:12:02,500",
+      "text": "Next episode we will invent a CPI print and pretend to care about it. Thanks for listening to nobody."
+    }
+  ],
+  "SAMPLE-002": [
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "1",
+      "timing": "00:00:00,000 --> 00:00:10,500",
+      "text": "This is episode two of The Synthetic Signal, and like episode one it is completely fabricated."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "2",
+      "timing": "00:00:10,500 --> 00:00:24,000",
+      "text": "Ada Kestrel here with Milo Vance. Every company, price and statistic in this episode was invented for a software demo."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "3",
+      "timing": "00:00:24,000 --> 00:00:42,500",
+      "text": "Northwind Logistics reported an invented eleven percent drop in spot freight rates this quarter."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "4",
+      "timing": "00:00:42,500 --> 00:01:04,000",
+      "text": "Spot rates are what you pay when you did not book ahead, which in this made-up market is most of the time."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "5",
+      "timing": "00:01:04,000 --> 00:01:28,500",
+      "text": "The invented CPI print for the quarter came in at two point four percent."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "6",
+      "timing": "00:01:28,500 --> 00:01:54,000",
+      "text": "Milo, does a fictional CPI print tell you anything at all about fictional freight?"
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "7",
+      "timing": "00:01:54,000 --> 00:02:22,500",
+      "text": "Not directly. Fuel is a much bigger input than the CPI basket we invented would suggest."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "8",
+      "timing": "00:02:22,500 --> 00:02:53,000",
+      "text": "Our made-up GDP figure grew one point one percent, which in this fantasy counts as a soft landing."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "9",
+      "timing": "00:02:53,000 --> 00:03:25,500",
+      "text": "Harbour Robotics turns up here too, because Northwind Logistics is a fictional customer of theirs."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "10",
+      "timing": "00:03:25,500 --> 00:03:59,000",
+      "text": "They bought two hundred imaginary picking arms and claim a thirty percent throughput gain."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "11",
+      "timing": "00:03:59,000 --> 00:04:34,500",
+      "text": "A claim like that is exactly the kind of thing you want a timestamp attached to."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "12",
+      "timing": "00:04:34,500 --> 00:05:12,000",
+      "text": "Meridian Grid, our invented utility, raised overnight power prices again in this storyline."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "13",
+      "timing": "00:05:12,000 --> 00:05:52,500",
+      "text": "That pushes Northwind Logistics towards daytime charging, which collides with their invented delivery windows."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "14",
+      "timing": "00:05:52,500 --> 00:06:35,000",
+      "text": "The AI scheduling system they lease is supposed to solve exactly that, in this fiction."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "15",
+      "timing": "00:06:35,000 --> 00:07:20,500",
+      "text": "It costs them a fictional nineteen dollars per GPU hour, billed monthly, and it is not clear it earns that back."
+    },
+    {
+      "file": "examples/sample-corpus/data/transcripts/sample/SAMPLE-002__Northwind_Logistics_and_the_CPI_print.srt",
+      "index": "16",
+      "timing": "00:07:20,500 --> 00:08:08,000",
+      "text": "That is the show. None of it is real, none of it is advice, and all of it carries a timestamp you can check."
+    }
+  ]
+}
