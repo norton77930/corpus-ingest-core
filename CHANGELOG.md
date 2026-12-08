@@ -17,13 +17,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   points already used. There is no fallback: a key set only in
   `OPENAI_API_KEY` is no longer found unless you name it. **To keep the old
   variable**, pass its name explicitly — `api_key_env="OPENAI_API_KEY"` (or
-  `semantic_api_key_env` / `synthesis_api_key_env`) in the API and MCP tools,
+  `semantic_api_key_env` / `synthesis_api_key_env`) in the API,
   `--api-key-env OPENAI_API_KEY` (or `--semantic-api-key-env` /
   `--synthesis-api-key-env`) on the CLIs, or `api_key_env: OPENAI_API_KEY` in an
-  LLM profile — or move the key to `API_KEY`. The latest verified research
+  LLM profile — or move the key to `API_KEY`. MCP tools always read `API_KEY`
+  (see the next entry). The latest verified research
   report MCP tool and CLI take no key-name option and now read `API_KEY`
   (the CLI's loopback `--semantic-base-url` route still uses
   `CLI_PROXY_API_KEY`); for those two, move the key.
+- **MCP callers can no longer choose the API key variable or base URL; these
+  come from local configuration.** `semantic_summarize_episode` (`base_url`,
+  `api_key_env`), `run_research_workflow` (`semantic_base_url`,
+  `semantic_api_key_env`, `synthesis_base_url`, `synthesis_api_key_env`) and
+  `run_corpus_episode_completion_workflow` (`semantic_base_url`,
+  `semantic_api_key_env`) keep these parameters in their schemas, but any
+  value other than the default (no base URL, `API_KEY`) is now refused with a
+  `ValueError` envelope before any provider work. Over MCP the key is read
+  from `API_KEY` and the endpoint from the server process's `BASE_URL` (or
+  `OPENAI_BASE_URL`); set them in the environment the MCP server is launched
+  with. The Python API and the CLIs keep their explicit key-variable and
+  base-URL options unchanged.
+
+### Fixed
+
+- Downloading audio no longer fails when a stale `.part` file disappears
+  between the existence check and its removal.
+- The secure directory listing and the verified research report catalog's
+  file snapshot now also refuse when the handle re-check after the read
+  reports a reparse point, matching the secure file reader (#46).
 
 ## [0.2.0] - 2026-08-29
 

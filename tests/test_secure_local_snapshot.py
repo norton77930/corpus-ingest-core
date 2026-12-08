@@ -623,3 +623,49 @@ def test_secure_snapshot_pre_read_drift_carries_no_byte_reference(
     assert counters["opens"] == 2
     assert snapshot.raw == _REWRITTEN
     assert snapshot.size_bytes == len(_REWRITTEN)
+
+
+class _ReparseRow:
+    """A stat row identical to ``original`` except that the reparse bit is set."""
+
+    def __init__(self, original: object) -> None:
+        self._original = original
+        self.st_file_attributes = getattr(original, "st_file_attributes", 0) | stat.FILE_ATTRIBUTE_REPARSE_POINT
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._original, name)
+
+
+def test_secure_directory_listing_rejects_reparse_seen_only_on_the_after_handle_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every row but the handle re-stat after enumeration is clean; that row alone refuses."""
+    import os
+
+    import corpus_ingest_core.secure_local_snapshot as snapshots
+
+    root = tmp_path / "root"
+    directory = root / "podcast"
+    directory.mkdir(parents=True)
+    (directory / "entry.json").write_text("DIRECTORY-SENTINEL", encoding="utf-8")
+    assert snapshots.secure_directory_names(root, directory, max_entries=10) == ("entry.json",)
+
+    listed = False
+    original_list = snapshots._list_directory_while_open
+    original_fstat = os.fstat
+
+    def list_then_mark(descriptor: int, path: Path, max_entries: int) -> list[str]:
+        nonlocal listed
+        names = original_list(descriptor, path, max_entries)
+        listed = True
+        return names
+
+    def fstat_reparse_after_listing(descriptor: int):
+        value = original_fstat(descriptor)
+        return _ReparseRow(value) if listed else value
+
+    monkeypatch.setattr(snapshots, "_list_directory_while_open", list_then_mark)
+    monkeypatch.setattr(snapshots.os, "fstat", fstat_reparse_after_listing)
+
+    assert snapshots.secure_directory_names(root, directory, max_entries=10) is None
+    assert listed is True

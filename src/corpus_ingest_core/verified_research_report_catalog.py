@@ -465,6 +465,7 @@ def _secure_snapshot(
         after_handle = os.fstat(descriptor)
         if (
             _path_identity(after_handle) != expected_identity
+            or _is_reparse_stat(after_handle)
             or after_handle.st_size != opened.st_size
             or len(raw) != opened.st_size
             or (max_bytes is not None and (after_handle.st_size > max_bytes or len(raw) > max_bytes))

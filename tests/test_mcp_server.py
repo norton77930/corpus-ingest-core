@@ -725,7 +725,6 @@ def test_semantic_summarize_episode_confirm_calls_core_with_clamped_values(monke
         confirm=True,
         api_cost_ack=mcp_server.SEMANTIC_API_COST_ACK,
         model="test-model",
-        base_url="https://api.example.test/v1?token=secret",
         chunk_seconds=1,
         max_segments_per_chunk=999,
     )
@@ -734,7 +733,7 @@ def test_semantic_summarize_episode_confirm_calls_core_with_clamped_values(monke
     assert captured["api_cost_ack"] == mcp_server.SEMANTIC_API_COST_ACK
     assert captured["chunk_seconds"] == 300
     assert captured["max_segments_per_chunk"] == 300
-    assert captured["base_url"] == "https://api.example.test/v1?token=secret"
+    assert captured["base_url"] is None
     assert response["data"]["summary_mode"] == "semantic-llm"
     assert "Cache may be stale" in response["warnings"][0]
     assert "secret" not in str(response)

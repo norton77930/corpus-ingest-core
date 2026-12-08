@@ -17,7 +17,7 @@ from . import corpus_latest_episode_deterministic_workflow_runner as latest_dete
 from . import latest_episode_verified_research_report_workflow_runner as verified_research_report_workflow_runner
 from . import mcp_episode_verified_research_report, storage
 from .local_env_names import DEFAULT_API_KEY_ENV_NAME
-from .mcp_runtime import SEMANTIC_API_COST_ACK, mcp, tool_error, tool_success
+from .mcp_runtime import SEMANTIC_API_COST_ACK, llm_setting_override_error, mcp, tool_error, tool_success
 
 _COMPLETION_EXECUTABLE_ACTIONS = {
     "intake",
@@ -55,8 +55,18 @@ def run_corpus_episode_completion_workflow(
     semantic_chunk_seconds: int = 600,
     semantic_max_segments_per_chunk: int = 120,
 ) -> dict[str, Any]:
-    """Preview or advance one episode by one explicitly confirmed action."""
+    """Preview or advance one episode by one explicitly confirmed action.
 
+    semantic_base_url and semantic_api_key_env must stay at their defaults: over MCP the
+    LLM base URL and API key variable come from local configuration only.
+    """
+
+    override_error = llm_setting_override_error(
+        base_urls={"semantic_base_url": semantic_base_url},
+        api_key_envs={"semantic_api_key_env": semantic_api_key_env},
+    )
+    if override_error is not None:
+        return override_error
     if _completion_request_rejected_early(
         episode_ref=episode_ref,
         action=action,
@@ -78,8 +88,8 @@ def run_corpus_episode_completion_workflow(
             transcription_vad_filter=transcription_vad_filter,
             semantic_provider=semantic_provider,
             semantic_model=semantic_model,
-            semantic_base_url=semantic_base_url,
-            semantic_api_key_env=semantic_api_key_env,
+            semantic_base_url=None,
+            semantic_api_key_env=DEFAULT_API_KEY_ENV_NAME,
             semantic_chunk_seconds=semantic_chunk_seconds,
             semantic_max_segments_per_chunk=semantic_max_segments_per_chunk,
             progress_callback=None,

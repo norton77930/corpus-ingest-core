@@ -543,10 +543,14 @@ shell session wins over `.env`. `MODEL` and `BASE_URL` are the current names;
 the older `OPENAI_MODEL` and `OPENAI_BASE_URL` are still read as a fallback.
 The API key is read from `API_KEY` by default, in every LLM-facing API, MCP
 tool and CLI; there is no fallback to `OPENAI_API_KEY`. To keep a key in another
-variable, pass its name: `api_key_env="OPENAI_API_KEY"` (or
-`semantic_api_key_env` / `synthesis_api_key_env`), `--api-key-env OPENAI_API_KEY`,
-or a profile's `api_key_env`. CLI metadata reports which environment variable
-names were loaded and never shows secret values. `extractive` mode needs no API key.
+variable, pass its name in the Python API or a CLI: `api_key_env="OPENAI_API_KEY"`
+(or `semantic_api_key_env` / `synthesis_api_key_env`), `--api-key-env OPENAI_API_KEY`,
+or a profile's `api_key_env`. MCP tools take neither the key variable name nor
+the base URL from the caller: they always read `API_KEY` and the server
+process's `BASE_URL` (or `OPENAI_BASE_URL`), so set those in the environment
+the MCP server is launched with (see [MCP tool registry](#mcp-tool-registry)).
+CLI metadata reports which environment variable names were loaded and never
+shows secret values. `extractive` mode needs no API key.
 
 Provider profiles live in `config/llm_profiles.yaml` and store only provider,
 model, base URL, and the name of the API key environment variable, never a key
@@ -731,6 +735,21 @@ Call transcribe_episode again with confirm=true only if you accept the runtime a
 the exact `api_cost_ack`, because it sends transcript text to an external
 provider. Dry-run never returns raw transcript text and no response ever
 returns an API key.
+
+MCP callers cannot choose the API key variable or the base URL; these come
+from local configuration. `semantic_summarize_episode` (`base_url`,
+`api_key_env`), `run_research_workflow` (`semantic_base_url`,
+`semantic_api_key_env`, `synthesis_base_url`, `synthesis_api_key_env`) and
+`run_corpus_episode_completion_workflow` (`semantic_base_url`,
+`semantic_api_key_env`) keep these parameters in their schemas for client
+compatibility, but any value other than the default (no base URL, `API_KEY`)
+is refused with a `ValueError` envelope before any provider work, in preview
+and confirm alike. The key is always read from `API_KEY`, and the endpoint
+from the MCP server process's `BASE_URL` (or `OPENAI_BASE_URL`), falling back
+to the provider default. The remaining LLM tools accept no such parameter at
+all. The Python API and the CLIs keep their explicit `api_key_env` /
+`base_url` options (`--api-key-env`, `--base-url` and the `semantic_` /
+`synthesis_` variants).
 
 Responses use a JSON envelope. Success is `{"ok": true, "data": ...}`, failure
 is `{"ok": false, "error_type": "...", "message": "..."}`, and a dry-run plan
