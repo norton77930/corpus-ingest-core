@@ -170,7 +170,7 @@ def test_mcp_semantic_dry_run_reports_env_name_only_never_value(monkeypatch):
     from corpus_ingest_core import mcp_server
     from corpus_ingest_core.models import TranscriptValidationResult
 
-    monkeypatch.setenv("FAKE_LLM_KEY", "fake-key-value")
+    monkeypatch.setenv("API_KEY", "fake-key-value")
     monkeypatch.setattr(
         mcp_server.validator,
         "validate_transcript",
@@ -192,11 +192,10 @@ def test_mcp_semantic_dry_run_reports_env_name_only_never_value(monkeypatch):
         podcast_id="gooaye",
         episode_ref="EP672",
         confirm=False,
-        api_key_env="FAKE_LLM_KEY",
     )
 
     assert response["dry_run"] is True
-    assert response["inputs"]["api_key_env"] == "FAKE_LLM_KEY"
+    assert response["inputs"]["api_key_env"] == "API_KEY"
     assert response["inputs"]["api_key_env_configured"] is True
     serialized = json.dumps(response, ensure_ascii=False, default=str)
     assert "fake-key-value" not in serialized

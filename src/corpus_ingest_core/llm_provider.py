@@ -19,6 +19,18 @@ SEMANTIC_API_COST_ACK = (
 )
 
 
+def _local_base_url() -> str | None:
+    """The base URL from local configuration (process environment), if any."""
+
+    return os.environ.get("BASE_URL") or os.environ.get("OPENAI_BASE_URL")
+
+
+def local_base_url_configured() -> bool:
+    """Whether local configuration supplies a base URL; never returns the URL itself."""
+
+    return bool((_local_base_url() or "").strip())
+
+
 def require_exact_api_cost_ack(api_cost_ack: str) -> None:
     """在 provider construction 前強制 exact acknowledgement（audit F-03）。"""
 
@@ -84,12 +96,7 @@ class OpenAICompatibleProvider:
 
         api_key = os.environ.get(api_key_env, "").strip()
         resolved_model = (model or os.environ.get("MODEL") or os.environ.get("OPENAI_MODEL", "")).strip()
-        resolved_base_url = (
-            base_url
-            or os.environ.get("BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
-            or DEFAULT_OPENAI_COMPATIBLE_BASE_URL
-        ).strip()
+        resolved_base_url = (base_url or _local_base_url() or DEFAULT_OPENAI_COMPATIBLE_BASE_URL).strip()
 
         if not api_key:
             raise LLMProviderConfigError(f"Missing LLM API key environment variable: {api_key_env}")

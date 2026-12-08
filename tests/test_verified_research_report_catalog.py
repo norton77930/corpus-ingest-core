@@ -1015,3 +1015,48 @@ def test_catalog_rejects_mocked_reparse_attribute_without_symlink_privileges(
     inspection = inspect_verified_research_report("show", "EP1", _DIGEST_A)
 
     assert inspection.bundle_self_consistency_status == "invalid"
+
+
+def test_secure_snapshot_rejects_reparse_seen_only_on_the_after_handle_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every row but the handle re-stat after the read is clean; that row alone refuses."""
+    import stat
+
+    from corpus_ingest_core import verified_research_report_catalog as catalog
+
+    root_dir = _use_catalog_root(monkeypatch, tmp_path)
+    bundle = _write_inspectable_bundle(root_dir, "show", "EP1", _DIGEST_A)
+    manifest_path = bundle / "manifest.json"
+    root, status = catalog._catalog_root()
+    assert root is not None, status
+    identity = catalog._path_identity(manifest_path.lstat())
+    assert catalog._secure_snapshot(root, manifest_path, identity) is not None
+
+    read_done = False
+    original_read = catalog._read_descriptor_once
+    original_fstat = os.fstat
+
+    class _ReparseRow:
+        def __init__(self, original: object) -> None:
+            self._original = original
+            self.st_file_attributes = getattr(original, "st_file_attributes", 0) | stat.FILE_ATTRIBUTE_REPARSE_POINT
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(self._original, name)
+
+    def read_then_mark(descriptor: int, expected_size: int) -> bytes:
+        nonlocal read_done
+        raw = original_read(descriptor, expected_size)
+        read_done = True
+        return raw
+
+    def fstat_reparse_after_read(descriptor: int):
+        value = original_fstat(descriptor)
+        return _ReparseRow(value) if read_done else value
+
+    monkeypatch.setattr(catalog, "_read_descriptor_once", read_then_mark)
+    monkeypatch.setattr(catalog.os, "fstat", fstat_reparse_after_read)
+
+    assert catalog._secure_snapshot(root, manifest_path, identity) is None
+    assert read_done is True

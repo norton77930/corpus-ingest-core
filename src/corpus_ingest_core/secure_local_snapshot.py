@@ -295,7 +295,7 @@ def secure_directory_names(root: Path, directory: Path, *, max_entries: int) -> 
         ):
             return None
         after_handle = os.fstat(descriptor)
-        if _identity(after_handle) != identity:
+        if _identity(after_handle) != identity or _is_reparse(after_handle):
             return None
     except (OSError, TypeError, ValueError):
         return None

@@ -46,7 +46,7 @@ python scripts/search_mentions.py --podcast gooaye --query 台積電 --type comp
 
 請檢查：
 
-- `API_KEY`（或 `api_key_env` 明確指定的變數）是否存在於本機環境變數；預設不會讀取 `OPENAI_API_KEY`。
+- `API_KEY` 是否存在於 MCP server 行程的環境變數；MCP 工具一律讀取 `API_KEY`，不接受呼叫端指定其他變數名稱，也不會讀取 `OPENAI_API_KEY`。
 - model 是否透過 CLI/MCP input 或 `OPENAI_MODEL` 設定。
 - `api_cost_ack` 是否完全相符。
 - transcript validation 是否為 `valid`，或在可接受風險時明確使用 `allow_partial=true`。

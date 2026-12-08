@@ -390,3 +390,34 @@ def test_download_audio_refuses_youtube_and_names_the_ingest_path(monkeypatch):
     )
     with pytest.raises(UnsupportedSourceTypeError, match="run_youtube_video_ingest"):
         downloader.download_audio("yt-foo-bar", "dQw4w9WgXcQ")
+
+
+def test_download_audio_tolerates_a_stale_part_that_vanishes_before_unlink(monkeypatch, tmp_path):
+    """A ``.part`` seen at the check but gone at the unlink is not a download failure."""
+
+    from pathlib import Path
+
+    from corpus_ingest_core import downloader
+
+    _use_tmp_audio_dir(monkeypatch, tmp_path)
+    monkeypatch.setattr(downloader, "get_episode", lambda *_args: _episode())
+    monkeypatch.setattr(
+        downloader.requests,
+        "get",
+        lambda *_args, **_kwargs: FakeResponse(headers={"Content-Type": "audio/mpeg"}),
+    )
+    real_exists = Path.exists
+
+    def part_seen_then_gone(self, *args, **kwargs):
+        # The .part was present when checked and removed by another process
+        # before the unlink: the unlink then finds no file.
+        if self.name.endswith(".part"):
+            return True
+        return real_exists(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "exists", part_seen_then_gone)
+
+    asset = downloader.download_audio("gooaye", "EP672")
+
+    assert asset.downloaded is True
+    assert asset.local_path.read_bytes() == b"audio-bytes"

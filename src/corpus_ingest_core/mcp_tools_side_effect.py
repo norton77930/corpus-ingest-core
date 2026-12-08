@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import math
 import os
-import re
 from collections.abc import Callable
 from typing import Any
 
@@ -25,9 +24,11 @@ from . import (
     validator,
 )
 from .errors import PodcastIngestCoreError
+from .llm_provider import local_base_url_configured
 from .local_env_names import DEFAULT_API_KEY_ENV_NAME
 from .mcp_runtime import (
     SEMANTIC_API_COST_ACK,
+    llm_setting_override_error,
     mcp,
     tool_action_plan,
     tool_error,
@@ -52,7 +53,6 @@ MAX_SEMANTIC_SEGMENTS_PER_CHUNK = 300
 CACHE_STALE_WARNING = "Cache may be stale. Run rebuild_cache to index updated artifacts."
 SEMANTIC_CACHE_STALE_WARNING = "Cache may be stale. Run rebuild_cache to index updated semantic summary artifact."
 WORKFLOW_CACHE_STALE_WARNING = "Cache may be stale. Run rebuild_cache to index updated research workflow artifacts."
-_SAFE_ENV_VAR_PATTERN = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 
 
 @mcp.tool()
@@ -247,9 +247,16 @@ def semantic_summarize_episode(
     max_segments_per_chunk: int = 120,
     allow_partial: bool = False,
 ) -> dict[str, Any]:
-    """API-cost side-effect tool: calls an external LLM only with confirm=true and the exact api_cost_ack."""
+    """API-cost side-effect tool: calls an external LLM only with confirm=true and the exact api_cost_ack.
 
-    validation_error = _validate_semantic_options(provider, api_key_env)
+    base_url and api_key_env must stay at their defaults: over MCP the LLM base URL and
+    API key variable come from local configuration only.
+    """
+
+    validation_error = _validate_semantic_options(provider) or llm_setting_override_error(
+        base_urls={"base_url": base_url},
+        api_key_envs={"api_key_env": api_key_env},
+    )
     if validation_error is not None:
         return validation_error
 
@@ -264,9 +271,9 @@ def semantic_summarize_episode(
         "episode_ref": episode_ref,
         "provider": provider,
         "model": model,
-        "base_url_configured": bool(base_url),
-        "api_key_env": api_key_env,
-        "api_key_env_configured": bool(os.environ.get(api_key_env, "").strip()),
+        "base_url_configured": local_base_url_configured(),
+        "api_key_env": DEFAULT_API_KEY_ENV_NAME,
+        "api_key_env_configured": bool(os.environ.get(DEFAULT_API_KEY_ENV_NAME, "").strip()),
         "force": force,
         "chunk_seconds": clamped_chunk_seconds,
         "max_segments_per_chunk": clamped_max_segments,
@@ -311,15 +318,14 @@ def semantic_summarize_episode(
             api_cost_ack=api_cost_ack,
             provider=provider,
             model=model,
-            base_url=base_url,
-            api_key_env=api_key_env,
+            base_url=None,
+            api_key_env=DEFAULT_API_KEY_ENV_NAME,
             force=force,
             chunk_seconds=clamped_chunk_seconds,
             max_segments_per_chunk=clamped_max_segments,
             allow_partial=allow_partial,
         ),
         warnings=[SEMANTIC_CACHE_STALE_WARNING],
-        base_url=base_url,
     )
 
 
@@ -352,16 +358,24 @@ def run_research_workflow(
     max_evidence_per_candidate: int = 5,
     max_stock_evidence_items: int = 10,
 ) -> dict[str, Any]:
-    """Side-effect workflow tool: dry-run first; confirmed LLM steps require the exact ack."""
+    """Side-effect workflow tool: dry-run first; confirmed LLM steps require the exact ack.
+
+    The *_base_url and *_api_key_env parameters must stay at their defaults: over MCP the
+    LLM base URL and API key variable come from local configuration only.
+    """
 
     normalized_stock_query = stock_query.strip() if stock_query else None
     validation_error = _validate_workflow_options(
         include_stock_lens_synthesis=include_stock_lens_synthesis,
         stock_query=normalized_stock_query,
         semantic_provider=semantic_provider,
-        semantic_api_key_env=semantic_api_key_env,
         synthesis_provider=synthesis_provider,
-        synthesis_api_key_env=synthesis_api_key_env,
+    ) or llm_setting_override_error(
+        base_urls={"semantic_base_url": semantic_base_url, "synthesis_base_url": synthesis_base_url},
+        api_key_envs={
+            "semantic_api_key_env": semantic_api_key_env,
+            "synthesis_api_key_env": synthesis_api_key_env,
+        },
     )
     if validation_error is not None:
         return validation_error
@@ -383,14 +397,14 @@ def run_research_workflow(
         "include_stock_lens_synthesis": include_stock_lens_synthesis,
         "semantic_provider": semantic_provider,
         "semantic_model": semantic_model,
-        "semantic_base_url_configured": bool(semantic_base_url),
-        "semantic_api_key_env": semantic_api_key_env,
+        "semantic_base_url_configured": local_base_url_configured(),
+        "semantic_api_key_env": DEFAULT_API_KEY_ENV_NAME,
         "semantic_chunk_seconds": semantic_chunk_seconds,
         "semantic_max_segments_per_chunk": semantic_max_segments_per_chunk,
         "synthesis_provider": synthesis_provider,
         "synthesis_model": synthesis_model,
-        "synthesis_base_url_configured": bool(synthesis_base_url),
-        "synthesis_api_key_env": synthesis_api_key_env,
+        "synthesis_base_url_configured": local_base_url_configured(),
+        "synthesis_api_key_env": DEFAULT_API_KEY_ENV_NAME,
         "synthesis_max_prompt_chars": synthesis_max_prompt_chars,
         "max_evidence_per_mention": max_evidence_per_mention,
         "report_window_seconds": report_window_seconds,
@@ -413,14 +427,14 @@ def run_research_workflow(
             api_cost_ack=api_cost_ack,
             semantic_provider=semantic_provider,
             semantic_model=semantic_model,
-            semantic_base_url=semantic_base_url,
-            semantic_api_key_env=semantic_api_key_env,
+            semantic_base_url=None,
+            semantic_api_key_env=DEFAULT_API_KEY_ENV_NAME,
             semantic_chunk_seconds=semantic_chunk_seconds,
             semantic_max_segments_per_chunk=semantic_max_segments_per_chunk,
             synthesis_provider=synthesis_provider,
             synthesis_model=synthesis_model,
-            synthesis_base_url=synthesis_base_url,
-            synthesis_api_key_env=synthesis_api_key_env,
+            synthesis_base_url=None,
+            synthesis_api_key_env=DEFAULT_API_KEY_ENV_NAME,
             synthesis_max_prompt_chars=synthesis_max_prompt_chars,
             max_evidence_per_mention=max_evidence_per_mention,
             report_window_seconds=report_window_seconds,
@@ -434,13 +448,12 @@ def run_research_workflow(
         return _workflow_dry_run_call(
             operation=operation,
             inputs=inputs,
-            base_urls=[semantic_base_url, synthesis_base_url],
+            base_urls=[],
         )
 
     return _workflow_tool_call(
         operation=operation,
         warnings=[WORKFLOW_CACHE_STALE_WARNING],
-        base_urls=[semantic_base_url, synthesis_base_url],
     )
 
 
@@ -534,11 +547,9 @@ def _validate_transcription_options(model: str, device: str, compute_type: str) 
     return None
 
 
-def _validate_semantic_options(provider: str, api_key_env: str) -> dict[str, Any] | None:
+def _validate_semantic_options(provider: str) -> dict[str, Any] | None:
     if provider not in ALLOWED_SEMANTIC_PROVIDERS:
         return tool_error(f"unsupported semantic provider: {provider}", "ValueError")
-    if not _SAFE_ENV_VAR_PATTERN.match(api_key_env):
-        return tool_error(f"invalid api_key_env: {api_key_env}", "ValueError")
     return None
 
 
@@ -547,9 +558,7 @@ def _validate_workflow_options(
     include_stock_lens_synthesis: bool,
     stock_query: str | None,
     semantic_provider: str,
-    semantic_api_key_env: str,
     synthesis_provider: str,
-    synthesis_api_key_env: str,
 ) -> dict[str, Any] | None:
     if include_stock_lens_synthesis and not stock_query:
         return tool_error(
@@ -563,10 +572,6 @@ def _validate_workflow_options(
             f"unsupported synthesis provider: {synthesis_provider}",
             "ValueError",
         )
-    if not _SAFE_ENV_VAR_PATTERN.match(semantic_api_key_env):
-        return tool_error(f"invalid semantic_api_key_env: {semantic_api_key_env}", "ValueError")
-    if not _SAFE_ENV_VAR_PATTERN.match(synthesis_api_key_env):
-        return tool_error(f"invalid synthesis_api_key_env: {synthesis_api_key_env}", "ValueError")
     return None
 
 

@@ -17,7 +17,7 @@ from mcp.server.fastmcp import FastMCP
 
 from . import semantic_summarizer
 from .errors import PodcastIngestCoreError, SearchError
-from .local_env_names import MCP_PORT_ENV, read_env
+from .local_env_names import DEFAULT_API_KEY_ENV_NAME, MCP_PORT_ENV, read_env
 from .serialization import to_jsonable
 
 MAX_LIMIT = 50
@@ -92,6 +92,31 @@ def tool_error(message: str, error_type: str | None = None) -> dict[str, Any]:
         "error_type": error_type,
         "message": message,
     }
+
+
+def llm_setting_override_error(
+    *,
+    base_urls: dict[str, str | None],
+    api_key_envs: dict[str, str],
+) -> dict[str, Any] | None:
+    """Refuse an MCP call that tries to choose the LLM base URL or API key variable.
+
+    Over MCP both come from local configuration only: the default API key
+    variable and the server-side base URL settings read by ``llm_provider``.
+    The parameters stay in the tool schemas for compatibility, so a caller that
+    leaves them at their defaults (or sends the defaults explicitly) still works.
+    The refused values are never echoed.
+    """
+
+    refused = [name for name, value in base_urls.items() if value]
+    refused += [name for name, value in api_key_envs.items() if value != DEFAULT_API_KEY_ENV_NAME]
+    if not refused:
+        return None
+    return tool_error(
+        f"{', '.join(refused)} cannot be set over MCP; the LLM API key variable and base URL come from "
+        "local configuration only.",
+        "ValueError",
+    )
 
 
 def tool_action_plan(

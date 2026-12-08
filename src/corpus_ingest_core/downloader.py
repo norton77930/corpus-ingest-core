@@ -75,8 +75,9 @@ def _write_stream_to_file(response, target_path: Path, url: str) -> None:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     part_path = target_path.with_suffix(target_path.suffix + ".part")
     if part_path.exists():
+        # missing_ok: a stale .part removed by someone else after the check is not a failure.
         try:
-            part_path.unlink()
+            part_path.unlink(missing_ok=True)
         except OSError as exc:
             raise DownloadFailedError(f"Download failed: {url}: {exc}") from exc
 
